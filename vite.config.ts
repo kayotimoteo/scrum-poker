@@ -17,6 +17,19 @@ const roomServerFunctionIds: Readonly<Record<string, string>> = {
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
+	environments: {
+		client: {
+			build: {
+				rolldownOptions: {
+					output: {
+						codeSplitting: {
+							groups: [{ name: "react-runtime", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+						},
+					},
+				},
+			},
+		},
+	},
 	optimizeDeps: {
 		include: ["@base-ui/react/dialog", "@tanstack/react-hotkeys"],
 	},
