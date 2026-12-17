@@ -122,160 +122,58 @@
   }
 }
 
-.entry-home,
-.entry-invite {
-  position: relative;
-  min-height: 100svh;
-  isolation: isolate;
+/* Animações do app, expostas como utilitários `animate-*`. Os keyframes ficam fora do @theme para
+   valerem também em `animate-[nome_duração_...]` quando um uso precisa de outro tempo ou atraso. */
+@theme {
+  --animate-fade-in: fade-in 280ms ease both;
+  --animate-surge: fade-in 200ms ease 60ms both;
+  --animate-field-error: field-error-in 200ms cubic-bezier(.23, 1, .32, 1);
+  --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
+  --animate-led: led-pulse 2s ease-in-out infinite;
+  --animate-vote-feedback: vote-feedback 120ms cubic-bezier(.23, 1, .32, 1) both;
+  --animate-code-open: code-open 280ms cubic-bezier(.25, 1, .5, 1);
+  --animate-code-content: code-content 240ms cubic-bezier(.23, 1, .32, 1) 40ms both;
+  --animate-connecting-in: connecting-in 260ms cubic-bezier(.23, 1, .32, 1) 220ms both;
+  --animate-connecting-sweep: connecting-sweep 1.4s ease-in-out 220ms 3;
+  --animate-fundo-sai: fundo-sai 480ms ease 80ms both;
+  --animate-brilho: brilho-unanimidade 480ms cubic-bezier(.23, 1, .32, 1) var(--atraso-unanimidade, 0s) both;
+  --animate-carta-pousa: carta-pousa 320ms cubic-bezier(.23, 1, .32, 1) both;
+  --animate-barra-cresce: barra-cresce 420ms cubic-bezier(.25, 1, .5, 1) var(--atraso-barra, 0s) both;
+  --animate-barra-numero: fade-in 200ms ease calc(var(--atraso-barra, 0s) + 280ms) both;
+  --animate-troca: troca 220ms cubic-bezier(.23, 1, .32, 1) both;
 }
 
-.entry-home {
-  background: radial-gradient(45% 55% at 74% 42%, var(--accent), transparent 70%), var(--background);
+/* Quando alguém vota, a carta cai na mesa: vem de cima, levemente girada, e assenta. */
+@keyframes carta-pousa {
+  from { opacity: 0; transform: translateY(-14px) rotate(-10deg) scale(.9); }
+  60% { opacity: 1; }
 }
 
-.entry-invite {
-  background: radial-gradient(40% 40% at 50% 55%, var(--accent), transparent 70%), var(--background);
+/* As barras do resultado sobem a partir da linha de base, uma depois da outra. */
+@keyframes barra-cresce {
+  from { transform: scaleY(0); }
 }
 
-.entry-home::before,
-.entry-invite::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
-  background-size: 56px 56px;
+/* Troca de texto curta: o novo valor chega de baixo, sem empurrar o layout. */
+@keyframes troca {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
 }
 
-.entry-home::before {
-  background-position: -1px -1px;
-  mask-image: radial-gradient(70% 70% at 70% 40%, #000 20%, transparent 75%);
+@keyframes fade-in {
+  from { opacity: 0; }
 }
 
-.entry-invite::before {
-  mask-image: radial-gradient(60% 60% at 50% 50%, #000 10%, transparent 75%);
+/* O erro desce do campo: entra rápido e sem saltar, para avisar sem alarmar. */
+@keyframes field-error-in {
+  from { opacity: 0; transform: translateY(-4px); }
 }
 
-.entry-landing {
-  width: min(calc(100% - 48px), 1320px);
-  min-height: calc(100svh - 64px);
-  margin-inline: auto;
-  padding-block: 60px 56px;
-  display: grid;
-  grid-template-columns: minmax(0, 600fr) minmax(0, 680fr);
-  grid-template-rows: 1fr auto;
-  align-items: start;
-  gap: 48px 36px;
+@keyframes skeleton-pulse {
+  50% { opacity: .55; }
 }
 
-@media (min-width: 1368px) {
-  .entry-landing {
-    padding-inline-start: 4px;
-    grid-template-columns: minmax(0, 600px) minmax(0, 680px);
-  }
-}
-
-.entry-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  padding-top: 82px;
-}
-
-.entry-hero h1 {
-  font-size: clamp(34px, 4.17vw, 60px);
-  font-weight: 500;
-  line-height: 1.06;
-  letter-spacing: -0.045em;
-}
-
-.entry-hero p {
-  max-width: 520px;
-  color: var(--muted-foreground);
-  font-size: 18px;
-  line-height: 1.55;
-}
-
-.entry-panel {
-  overflow: hidden;
-  border: 1px solid var(--input);
-  border-radius: 16px;
-  background: var(--card);
-  box-shadow: 0 24px 60px -28px rgb(0 0 0 / 45%);
-}
-
-[data-theme="tech-light"] .entry-panel {
-  box-shadow: 0 24px 60px -28px rgb(15 23 42 / 25%);
-}
-
-.entry-home-footer {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 18px;
-  width: min(100%, 580px);
-  border-top: 1px solid var(--border);
-  padding-top: 22px;
-}
-
-.entry-facts {
-  display: flex;
-  font-size: 13px;
-}
-
-.entry-facts > div {
-  padding-inline: 28px;
-}
-
-.entry-facts > div:first-child {
-  padding-inline-start: 0;
-}
-
-.entry-facts > div + div {
-  border-inline-start: 1px solid var(--border);
-}
-
-.entry-facts strong {
-  display: block;
-  color: var(--foreground);
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: -0.03em;
-}
-
-.entry-led {
-  animation: entry-pulse 2s ease-in-out infinite;
-}
-
-@keyframes entry-pulse {
+@keyframes led-pulse {
   50% { opacity: .4; }
-}
-
-.vote-flip { perspective: 400px; }
-
-.vote-flip-card {
-  display: grid;
-  align-items: end;
-  justify-items: start;
-  transform-style: preserve-3d;
-}
-
-.vote-flip-back,
-.vote-flip-front {
-  grid-area: 1 / 1;
-  backface-visibility: hidden;
-}
-
-.vote-flip-front {
-  min-width: 26px;
-  transform: rotateY(180deg);
-  transform-origin: center;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .vote-key { transition: translate 120ms cubic-bezier(.23, 1, .32, 1); }
-  .vote-feedback { animation: vote-feedback 120ms cubic-bezier(.23, 1, .32, 1) both; }
 }
 
 @keyframes vote-feedback {
@@ -283,128 +181,32 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.entry-create {
-  width: min(calc(100% - 48px), 640px);
-  margin: 124px auto 56px;
+/* O campo do código abre a partir dos botões: a altura cresce e empurra o resto com suavidade.
+   A margem negativa anula o gap do hero, para que nada pule no primeiro quadro. */
+@keyframes code-open {
+  from { grid-template-rows: 0fr; margin-top: -28px; }
 }
 
-.entry-create h1,
-.entry-invite h1 {
-  font-size: 34px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+@keyframes code-content {
+  from { opacity: 0; transform: translateY(-6px); }
 }
 
-.entry-help {
-  color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 1.5;
+@keyframes connecting-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
 }
 
-.entry-create-intro {
-  font-size: 15px;
+@keyframes connecting-sweep {
+  25% { transform: translateX(-40px); }
+  75% { transform: translateX(40px); }
 }
 
-.entry-eyebrow {
-  color: var(--muted-foreground);
-  font: 11px var(--font-mono);
-  letter-spacing: .1em;
-  text-transform: uppercase;
+/* O brilho e a grade da entrada se dissolvem quando a Sala aparece, em vez de trocar de uma vez. */
+@keyframes fundo-sai {
+  to { opacity: 0; visibility: hidden; }
 }
 
-.entry-field-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.entry-invite-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  width: min(calc(100% - 48px), 980px);
-  min-height: 540px;
-  margin: 112px auto 56px;
-}
-
-.entry-invite-card h1 {
-  font-size: 32px;
-  letter-spacing: -0.035em;
-}
-
-.entry-invite-form {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  padding: 36px 40px;
-}
-
-.entry-invite-form label,
-.entry-invite-form #papel-convite {
-  line-height: 16px;
-}
-
-.entry-invite-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 36px 32px;
-  border-inline-start: 1px solid var(--border);
-  background: var(--secondary);
-}
-
-@media (max-width: 1100px) {
-  .entry-landing {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-  }
-
-  .entry-hero {
-    padding-top: 0;
-  }
-
-  .entry-example {
-    max-width: 680px;
-  }
-}
-
-@media (max-width: 800px) {
-  .entry-invite-card {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 48px;
-  }
-
-  .entry-invite-aside {
-    border-inline-start: 0;
-    border-top: 1px solid var(--border);
-  }
-
-  .entry-create {
-    margin-top: 64px;
-  }
-}
-
-@media (max-width: 540px) {
-  .app-header {
-    gap: 8px;
-    padding-inline: 16px;
-  }
-
-  .entry-field-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .entry-invite-form,
-  .entry-invite-aside {
-    padding: 24px;
-  }
-
-  .entry-facts > div {
-    padding-inline: 12px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .entry-led { animation: none; }
-  input.caret-primary { caret-animation: manual; }
-  .vote-key { translate: none !important; }
+@keyframes brilho-unanimidade {
+  0% { opacity: 0; transform: translateX(-100%); }
+  25% { opacity: .14; }
+  100% { opacity: 0; transform: translateX(100%); }
 }

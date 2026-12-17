@@ -61,12 +61,13 @@ test("Tenho dúvida, Já volto e perda de conexão não soam como Votos", () => 
 
 test("toca a revelação adequada uma vez e reconhece Nova rodada e troca de Baralho", () => {
   const { dupla } = prepararSala()
-  const anaVotou = agir(dupla, eu, { tipo: "votar", voto: 5 })
-  expect(sons(anaVotou, agir(anaVotou, eu, { tipo: "revelar" }))).toEqual(["revelar"])
+  const comEspectador = agir(dupla, "Eva", { tipo: "entrar", nome: "Eva", papel: "Espectador" })
+  const anaVotou = agir(comEspectador, eu, { tipo: "votar", voto: 5 })
+  expect(sons(anaVotou, agir(anaVotou, "Eva", { tipo: "revelar" }))).toEqual(["revelar"])
   const iguais = agir(anaVotou, "Bia", { tipo: "votar", voto: 5 })
-  const revelada = agir(iguais, eu, { tipo: "revelar" })
+  const revelada = agir(iguais, "Eva", { tipo: "revelar" })
   expect(sons(iguais, revelada)).toEqual(["unanimidade"])
   expect(sons(revelada, revelada)).toEqual([])
   expect(sons(revelada, agir(revelada, eu, { tipo: "novaRodada" }))).toEqual(["nova-rodada"])
-  expect(sons(iguais, agir(iguais, eu, { tipo: "trocarBaralho", baralho: 20 }))).toEqual(["nova-rodada"])
+  expect(sons(iguais, agir(iguais, "Eva", { tipo: "trocarBaralho", baralho: 20 }))).toEqual(["nova-rodada"])
 })

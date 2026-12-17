@@ -18,6 +18,15 @@ interface Rodada {
   readonly revelada: boolean
 }
 
+/** Fotografia de uma Rodada no instante em que foi revelada. */
+export interface RodadaRevelada {
+  readonly id: string
+  readonly itemEmDiscussao: string
+  readonly baralho: Baralho
+  readonly reveladaEm: number
+  readonly votos: readonly { readonly aparelhoId: string; readonly nome: string; readonly voto: Voto }[]
+}
+
 export interface Sala {
   readonly codigo: string
   readonly nome: string
@@ -27,6 +36,8 @@ export interface Sala {
   readonly participantes: readonly Participante[]
   readonly ultimaAcaoEm: number
   readonly acoesRecentes: readonly string[]
+  /** Rodadas reveladas, da mais antiga para a mais recente. */
+  readonly historico: readonly RodadaRevelada[]
 }
 
 export interface DadosSala {
@@ -61,6 +72,7 @@ export type AcaoSala = Comando & {
 }
 
 const LIMITE_ACOES_RECENTES = 256
+const LIMITE_HISTORICO = 30
 const PRAZO_EXPIRACAO_MS = 12 * 60 * 60 * 1_000
 
 /** Cria uma Sala vazia, com tempos em milissegundos. */
@@ -77,6 +89,7 @@ export function recriarSala(dados: DadosSala, agora: number): Sala {
     participantes: [],
     ultimaAcaoEm: agora,
     acoesRecentes: [],
+    historico: [],
   }
 }
 
@@ -101,6 +114,20 @@ function abrirRodada(sala: Sala, id: string, baralho: Baralho): Sala {
   }
 }
 
+function revelarRodada(sala: Sala, agora: number): Sala {
+  const votos = sala.participantes.flatMap(({ aparelhoId, nome, voto }) =>
+    voto === null ? [] : [{ aparelhoId, nome, voto }],
+  )
+  const registro: RodadaRevelada = {
+    id: sala.rodada.id, itemEmDiscussao: sala.itemEmDiscussao, baralho: sala.baralho, reveladaEm: agora, votos,
+  }
+  return {
+    ...sala,
+    rodada: { ...sala.rodada, revelada: true },
+    historico: [...sala.historico.slice(1 - LIMITE_HISTORICO), registro],
+  }
+}
+
 function executar(sala: Sala, acao: AcaoSala, participante: Participante, agora: number): Sala {
   const votante = participante.papel === "Votante"
   const votoAberto = votante && !sala.rodada.revelada
@@ -119,7 +146,7 @@ function executar(sala: Sala, acao: AcaoSala, participante: Participante, agora:
       })
     case "votar":
       return votoAberto && cartasDoBaralho(sala.baralho).includes(acao.voto)
-        ? atualizarParticipante(sala, { ...participante, voto: acao.voto })
+        ? atualizarParticipante(sala, { ...participante, voto: acao.voto, tenhoDuvida: false })
         : sala
     case "desfazerVoto":
       return votoAberto && participante.voto !== null
@@ -134,13 +161,13 @@ function executar(sala: Sala, acao: AcaoSala, participante: Participante, agora:
         ? atualizarParticipante(sala, { ...participante, jaVolto: !participante.jaVolto })
         : sala
     case "revelar":
-      return sala.rodada.revelada ? sala : { ...sala, rodada: { ...sala.rodada, revelada: true } }
+      return votante || sala.rodada.revelada ? sala : revelarRodada(sala, agora)
     case "novaRodada":
       return abrirRodada(sala, acao.id, sala.baralho)
     case "trocarItemEmDiscussao":
       return { ...sala, itemEmDiscussao: acao.itemEmDiscussao }
     case "trocarBaralho":
-      return acao.baralho === sala.baralho ? sala : abrirRodada(sala, acao.id, acao.baralho)
+      return votante || acao.baralho === sala.baralho ? sala : abrirRodada(sala, acao.id, acao.baralho)
   }
 }
 

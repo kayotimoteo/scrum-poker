@@ -1,19 +1,38 @@
+import { createUISFX, getCue, type CueName, type PlayOptions, type UISFXPlayer } from "uisfx"
 import type { SomSala } from "./eventos-som"
 import { prefs } from "./prefs"
 
+// Pack Minimal do uisfx: seco, preciso, quase invisível.
+const CUES: Record<SomSala, CueName> = {
+  "entrou": "notification",
+  "meu-voto": "select",
+  "todos-votaram": "complete",
+  "revelar": "open",
+  "unanimidade": "achievement",
+  "nova-rodada": "start",
+}
+
+// O volume salvo (padrão 0,2) vira o volume de saída recomendado pelo uisfx (0,7).
+const VOLUME_PADRAO = 0.2
+const VOLUME_UISFX = 0.7
+
 let contexto: AudioContext | undefined
-let ganho: GainNode | undefined
+let player: UISFXPlayer | undefined
 let retomando: Promise<void> | undefined
-const buffers = new Map<SomSala, Promise<AudioBuffer | null>>()
 
 function volumeAtual() {
   const { mudo, volume } = prefs.getState()
-  return mudo || !Number.isFinite(volume) ? 0 : Math.min(1, Math.max(0, volume))
+  if (mudo || !Number.isFinite(volume)) return 0
+  return Math.min(1, Math.max(0, volume) / VOLUME_PADRAO * VOLUME_UISFX)
 }
 
 export function habilitarSonsDaSala() {
-  function atualizarGanho() {
-    if (ganho) ganho.gain.value = volumeAtual()
+  function atualizarVolume() {
+    if (!player) return
+    const volume = volumeAtual()
+    if (volume === 0) player.stopAll()
+    player.setEnabled(volume > 0)
+    player.setVolume(volume)
   }
 
   function desbloquear(evento: Event) {
@@ -21,9 +40,15 @@ export function habilitarSonsDaSala() {
     try {
       if (!contexto) {
         contexto = new AudioContext()
-        ganho = contexto.createGain()
-        ganho.connect(contexto.destination)
-        atualizarGanho()
+        const volume = volumeAtual()
+        player = createUISFX({
+          pack: "minimal",
+          context: contexto,
+          volume,
+          enabled: volume > 0,
+          // Mudo e volume ficam nas prefs do app, não no localStorage do uisfx.
+          preferences: { storage: { getItem: () => null, setItem: () => {} } },
+        })
       }
       if (contexto.state !== "running" && !retomando) {
         retomando = contexto.resume().catch(() => {}).finally(() => { retomando = undefined })
@@ -33,8 +58,7 @@ export function habilitarSonsDaSala() {
     }
   }
 
-  atualizarGanho()
-  const cancelarPreferencias = prefs.subscribe(atualizarGanho)
+  const cancelarPreferencias = prefs.subscribe(atualizarVolume)
   const gestos = ["pointerup", "keydown", "click"] as const
   for (const gesto of gestos) window.addEventListener(gesto, desbloquear, true)
   return () => {
@@ -43,39 +67,26 @@ export function habilitarSonsDaSala() {
   }
 }
 
-async function carregarSom(audio: AudioContext, som: SomSala) {
-  for (const extensao of ["ogg", "mp3"]) {
-    try {
-      const resposta = await fetch(`/sounds/${som}.${extensao}`)
-      if (resposta.ok) return await audio.decodeAudioData(await resposta.arrayBuffer())
-    } catch {
-      // Continue para o formato alternativo quando o arquivo ou codec falhar.
-    }
-  }
-  return null
-}
-
-export async function tocarSomDaSala(som: SomSala) {
+async function tocar(cue: CueName, opcoes?: PlayOptions) {
   const audio = contexto
-  const saida = ganho
-  if (!audio || !saida || volumeAtual() === 0) return
-  const inicio = performance.now()
+  if (!audio || !player || volumeAtual() === 0) return
   try {
     if (retomando) await retomando
     if (audio.state !== "running") return
-    let carregando = buffers.get(som)
-    if (!carregando) {
-      carregando = carregarSom(audio, som)
-      buffers.set(som, carregando)
-    }
-    const buffer = await carregando
-    if (!buffer || volumeAtual() === 0 || audio.state !== "running" || performance.now() - inicio > 1_000) return
-    const fonte = audio.createBufferSource()
-    fonte.buffer = buffer
-    fonte.connect(saida)
-    fonte.onended = () => fonte.disconnect()
-    fonte.start()
+    player.play(cue, opcoes)
   } catch {
     // Falhas de áudio não afetam as ações da Sala.
   }
+}
+
+export function tocarSomDaSala(som: SomSala) {
+  return tocar(CUES[som])
+}
+
+/** Toques de interface: bem mais baixos que os sons da Sala. */
+export type ToqueSala = "press" | "open" | "toggle-on" | "toggle-off"
+const VOLUME_TOQUE = 0.45
+
+export function tocarToque(toque: ToqueSala) {
+  return tocar(toque, { volume: getCue(toque).defaultVolume * VOLUME_TOQUE, retrigger: "restart" })
 }

@@ -6,10 +6,10 @@ import { Icon } from "./icon"
 
 export const focusVisible = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
-export function AppHeader({ center, actions, homeHref }: { center?: ReactNode; actions?: ReactNode; homeHref?: string }) {
+export function AppHeader({ center, actions, homeHref, className }: { center?: ReactNode; actions?: ReactNode; homeHref?: string; className?: string }) {
   const Brand = homeHref ? "a" : "div"
   return (
-    <header className="app-header flex h-16 w-full items-center gap-5 border-b bg-background px-7 text-foreground">
+    <header className={cn("flex h-16 w-full items-center gap-5 border-b bg-background px-7 text-foreground max-[540px]:gap-2 max-[540px]:px-4", className)}>
       <Brand href={homeHref} className="flex shrink-0 items-center gap-2.5">
         <span aria-hidden="true" className="relative size-[22px]">
           <i className="absolute top-[3px] left-0 h-[18px] w-[13px] rounded-[3px] border-[1.5px] border-input" />
@@ -58,6 +58,7 @@ export function ActionButton({ tone = "primary", size = "md", label, icon, kbd, 
   return (
     <Button {...props} className={cn(
       "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent leading-none font-medium tracking-[-0.005em] whitespace-nowrap disabled:cursor-default disabled:opacity-35",
+      "transition-[background-color,color,filter,scale] duration-150 ease-out enabled:active:scale-97 motion-reduce:scale-none!",
       actionTones[tone], actionSizes[size], focusVisible, className,
     )}>
       {icon != null && <span className="inline-flex">{icon}</span>}
@@ -93,6 +94,7 @@ export function StatusToggle({ kind = "tenhoDuvida", pressed, onPressedChange, l
     <Toggle pressed={pressed} onPressedChange={onPressedChange} disabled={disabled} aria-label={typeof label === "string" ? label : defaults.label} className={cn(
       "inline-flex h-[34px] cursor-pointer items-center gap-2 rounded-full border border-input bg-card ps-3 pe-2 text-[13px] font-medium whitespace-nowrap enabled:hover:bg-secondary disabled:cursor-default disabled:opacity-35",
       "data-pressed:border-primary/45 data-pressed:bg-accent data-pressed:text-primary data-pressed:enabled:hover:bg-accent",
+      "transition-[background-color,border-color,color,scale] duration-150 ease-out enabled:active:scale-96 motion-reduce:scale-none!",
       focusVisible,
     )}>
       <Icon name={kind === "mute" && pressed ? "speaker-slash" : defaults.icon} className="text-[15px]" />

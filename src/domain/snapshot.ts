@@ -1,5 +1,5 @@
 import { cartasDoBaralho, type Voto } from "./codigo-baralho"
-import type { Participante, Sala } from "./sala"
+import type { Participante, RodadaRevelada, Sala } from "./sala"
 
 export const TOLERANCIA_DESCONEXAO_MS = 10_000
 
@@ -15,11 +15,18 @@ interface Resultado {
   unanimidade: boolean
 }
 
+/** Rodada revelada como aparece no Histórico, com o resultado já calculado. */
+export type RodadaHistorico = Pick<RodadaRevelada, "id" | "itemEmDiscussao" | "baralho" | "reveladaEm" | "votos"> & {
+  resultado: Resultado
+}
+
 export type SnapshotSala = Pick<Sala, "codigo" | "nome" | "baralho" | "itemEmDiscussao" | "rodada" | "ultimaAcaoEm"> & {
   participantes: readonly ParticipantePublico[]
   pendentes: readonly string[]
   avisoRevelacao: boolean
   resultado: Resultado | null
+  /** Rodadas reveladas, da mais recente para a mais antiga. */
+  historico: readonly RodadaHistorico[]
 }
 
 function projetarParticipante(p: Participante, verVoto: boolean, agora: number): ParticipantePublico {
@@ -35,11 +42,11 @@ function projetarParticipante(p: Participante, verVoto: boolean, agora: number):
   }
 }
 
-function calcularResultado(sala: Sala): Resultado {
-  const votos = sala.participantes.flatMap(({ aparelhoId, voto }) =>
-    voto === null ? [] : [{ aparelhoId, voto }],
-  )
-  const cartas = cartasDoBaralho(sala.baralho)
+function calcularResultado(
+  baralho: Sala["baralho"],
+  votos: readonly { aparelhoId: string; voto: Voto }[],
+): Resultado {
+  const cartas = cartasDoBaralho(baralho)
   const frequencias = cartas.map((carta) => votos.filter(({ voto }) => voto === carta).length)
   const cartasVotadas = cartas.filter((_, indice) => frequencias[indice] > 0)
   const maisVotos = Math.max(...frequencias)
@@ -68,6 +75,10 @@ function calcularResultado(sala: Sala): Resultado {
   }
 }
 
+function votosDaSala(sala: Sala) {
+  return sala.participantes.flatMap(({ aparelhoId, voto }) => voto === null ? [] : [{ aparelhoId, voto }])
+}
+
 /** Única projeção para clientes. Passe null quando o aparelho não tiver identidade. */
 export function projetarSala(sala: Sala, aparelhoId: string | null, agora: number): SnapshotSala {
   const participantes = sala.participantes.map((p) =>
@@ -86,6 +97,9 @@ export function projetarSala(sala: Sala, aparelhoId: string | null, agora: numbe
     participantes,
     pendentes,
     avisoRevelacao: pendentes.length > 0,
-    resultado: sala.rodada.revelada ? calcularResultado(sala) : null,
+    resultado: sala.rodada.revelada ? calcularResultado(sala.baralho, votosDaSala(sala)) : null,
+    historico: [...sala.historico].reverse().map((rodada) => ({
+      ...rodada, resultado: calcularResultado(rodada.baralho, rodada.votos),
+    })),
   }
 }

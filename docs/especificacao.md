@@ -51,8 +51,9 @@ Estas mudanças foram decididas depois que o canvas foi desenhado. **Elas precis
 
 - **URL:** `/s/$codigo`.
 - **Código da sala:** 6 caracteres, sem diferenciar maiúsculas e sem caracteres ambíguos (sem 0/O nem 1/l/I).
-- **Baralho:** escolhido na criação (o maior valor: 8, 13, 20, 40 ou 100). Pode ser trocado entre rodadas, e a troca zera os votos.
-- **Revelar:** sempre manual. Se houver Pendentes ou alguém com Tenho dúvida, aparece um aviso que não bloqueia. Não existe revelação automática.
+- **Baralho:** escolhido na criação (o maior valor: 8, 13, 20, 40 ou 100). Na sala, só Espectadores podem trocar o Baralho. A troca abre uma nova rodada e zera os votos.
+- **Revelar:** ação manual exclusiva de Espectadores. Quando houver pendências, o aviso aparece acima do botão e a revelação continua disponível.
+- **Tenho dúvida:** registrar um Voto desmarca essa opção automaticamente.
 - **Expiração:** a Sala expira 12 h depois da última ação.
 - **Unanimidade:** ao revelar, todos os Votos são iguais e há pelo menos dois. Quem não votou não conta. Tem som e animação próprios.
 
@@ -88,7 +89,7 @@ Os atalhos ficam desligados enquanto o foco está num campo de texto. As teclas 
 | `Esc` | desfazer o próprio Voto |
 | `D` | Tenho dúvida |
 | `A` | Já volto |
-| `R` | Revelar |
+| `R` | Revelar (Espectador) |
 | `N` | Nova rodada |
 | `T` | focar o Item em discussão |
 | `M` | mudo |
@@ -106,19 +107,17 @@ Seguir as skills de animação do Emil Kowalski (animate, motion-react, css-anim
 
 ## Sons
 
-- Os sons são gerados **uma vez** com o ElevenLabs (Sound Effects), revisados pelo Kayo e versionados em `public/sounds` como arquivos curtos `.ogg` com fallback `.mp3`.
-- O app **não** chama o ElevenLabs em tempo de execução. Os sons tocam via Web Audio, em volume baixo e ligados por padrão.
+- Os sons vêm da biblioteca [uisfx](https://uisfx.com), pack **Minimal** (seco, preciso, quase invisível). O uisfx sintetiza cada som no navegador via Web Audio: não há arquivos de áudio no projeto nem chamadas externas.
+- Os sons tocam em volume baixo e ligados por padrão.
 - O botão de mudo (M) e o volume ficam guardados no aparelho.
 
-Direção: sons suaves, graves e relaxantes, sem agudos. Os prompts usados e o pós-processamento estão em [public/sounds/README.md](../public/sounds/README.md).
-
-| Som | Quando |
-|---|---|
-| `entrou` | alguém entra na Sala |
-| `meu-voto` | a pessoa vota (arquivo escolhido pelo Kayo) |
-| `todos-votaram` | o último Pendente vota |
-| `revelar` | ao Revelar |
-| `unanimidade` | Revelar com Unanimidade |
-| `nova-rodada` | Nova rodada |
+| Som | Quando | Cue do uisfx |
+|---|---|---|
+| `entrou` | alguém entra na Sala | `notification` |
+| `meu-voto` | a pessoa vota | `select` |
+| `todos-votaram` | o último Pendente vota | `complete` |
+| `revelar` | ao Revelar | `open` |
+| `unanimidade` | Revelar com Unanimidade | `achievement` |
+| `nova-rodada` | Nova rodada | `start` |
 
 O voto dos outros Participantes, Tenho dúvida e Já volto não têm som.

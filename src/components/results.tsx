@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import type { Voto } from "../domain/codigo-baralho"
 import { cn } from "../lib/utils"
 
@@ -32,7 +32,7 @@ export function VoteProgress({ count, total, label = `${count} de ${total} votar
       </div>
       <div aria-hidden="true" className="flex gap-1">
         {Array.from({ length: Math.max(total, 1) }, (_, index) => (
-          <i key={index} className={cn("h-1 min-w-0 flex-1 rounded-[2px]", index < count ? "bg-primary" : "bg-input")} />
+          <i key={index} className={cn("h-1 min-w-0 flex-1 rounded-[2px] transition-colors duration-300 ease-out", index < count ? "bg-primary" : "bg-input")} />
         ))}
       </div>
     </div>
@@ -43,10 +43,12 @@ export function logPosition(value: number, min: number, max: number): number {
   return min === max ? 50 : Math.log(value / min) / Math.log(max / min) * 100
 }
 
-export function ConsensusScale({ deck, counts, top = null }: {
+export function ConsensusScale({ deck, counts, top = null, growDelay }: {
   deck: readonly Voto[]
   counts: Readonly<Partial<Record<Voto, number>>>
   top?: Voto | null
+  /** Segundos até as barras começarem a subir; sem ele, aparecem já no lugar. */
+  growDelay?: number
 }) {
   if (!deck.length) return null
   const min = Math.min(...deck)
@@ -55,13 +57,17 @@ export function ConsensusScale({ deck, counts, top = null }: {
   return (
     <div className="w-full px-6 font-mono" role="img" aria-label={`Distribuição dos votos. ${deck.map(value => `${value}: ${counts[value] ?? 0}${value === top ? " (mais votado)" : ""}`).join(", ")}.`}>
       <div aria-hidden="true" className="relative mb-8 h-[121px] border-b border-input">
-        {deck.map(value => {
+        {deck.map((value, index) => {
           const count = counts[value] ?? 0
           const highlighted = value === top
+          const grow = growDelay !== undefined && count > 0
           return (
-            <div key={value} className="absolute bottom-0 flex w-9 -translate-x-1/2 flex-col items-center gap-1.5" style={{ left: `${logPosition(value, min, max)}%` }}>
-              {count > 0 && <span className={cn("text-xs leading-none text-muted-foreground", highlighted && "font-semibold text-primary")}>{count}</span>}
-              <span className={cn("min-h-0.5 w-[min(36px,4vw)] rounded-t-sm bg-muted-foreground/28", highlighted && "bg-primary")} style={{ height: 96 * count / peak }} />
+            <div key={value} className="absolute bottom-0 flex w-9 -translate-x-1/2 flex-col items-center gap-1.5"
+              style={{ left: `${logPosition(value, min, max)}%`, "--atraso-barra": `${(growDelay ?? 0) + index * 0.035}s` } as CSSProperties}>
+              {count > 0 && <span className={cn("text-xs leading-none text-muted-foreground", highlighted && "font-semibold text-primary",
+                grow && "motion-safe:animate-barra-numero")}>{count}</span>}
+              <span className={cn("min-h-0.5 w-[min(36px,4vw)] origin-bottom rounded-t-sm bg-muted-foreground/28", highlighted && "bg-primary",
+                grow && "motion-safe:animate-barra-cresce")} style={{ height: 96 * count / peak }} />
               <span className={cn("absolute top-[calc(100%+11px)] text-[13px] text-muted-foreground", highlighted && "font-semibold text-primary")}>{value}</span>
             </div>
           )
@@ -87,8 +93,8 @@ export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "R
       "inline-flex h-8 items-center gap-2.5 rounded-full border bg-foreground/6 px-3.5 font-mono text-[13px]",
       tone === "reconnecting" && "flex w-full rounded-md border-warning/30 bg-warning/10",
     )}>
-      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", pillTones[tone], (tone === "live" || tone === "reconnecting") && "entry-led")} />
-      {label}
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full transition-[background-color,box-shadow] duration-300", pillTones[tone], (tone === "live" || tone === "reconnecting") && "animate-led motion-reduce:animate-none")} />
+      {label && <span key={label} className="motion-safe:animate-troca">{label}</span>}
     </div>
   )
 }

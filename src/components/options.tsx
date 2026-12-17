@@ -76,8 +76,8 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
   if (preview) return <span className={card}>{value}</span>
   return (
     <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Votar ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
-      card, "vote-key group cursor-pointer enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
-      "data-pressed:-translate-y-1 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1 data-pressed:enabled:hover:border-primary",
+      card, "group cursor-pointer motion-safe:transition-[translate,scale,background-color,border-color,color,box-shadow] motion-safe:duration-160 motion-safe:ease-[cubic-bezier(.23,1,.32,1)] enabled:active:scale-95 motion-reduce:translate-none! motion-reduce:scale-none! enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
+      "data-pressed:-translate-y-1.5 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1.5 data-pressed:enabled:hover:border-primary",
       subdued && "opacity-35 enabled:hover:opacity-100 focus-visible:opacity-100", focusVisible,
     )}>
       <span aria-hidden="true" className="absolute top-1.5 left-2 font-mono text-[10px] font-normal tracking-normal text-muted-foreground group-data-pressed:text-primary">{shortcut}</span>

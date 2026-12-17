@@ -40,7 +40,7 @@ test("recria a Sala vazia com os dados compartilhados e uma Rodada aberta", () =
   }, inicio)).toThrow("Código da sala inválido")
 })
 
-test("Espectadores podem revelar manualmente, mas só Votantes podem votar", () => {
+test("só Espectadores podem revelar ou trocar o Baralho e só Votantes podem votar", () => {
   let sala = salaInicial()
   sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
   sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Espectador" })
@@ -54,6 +54,11 @@ test("Espectadores podem revelar manualmente, mas só Votantes podem votar", () 
   sala = agir(sala, "a", { tipo: "desfazerVoto" })
   expect(sala.participantes[0].voto).toBeNull()
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
+  const rodada = sala.rodada
+  sala = agir(sala, "a", { tipo: "trocarBaralho", baralho: 13 })
+  sala = agir(sala, "a", { tipo: "revelar" })
+  expect(sala).toMatchObject({ baralho: 8, rodada, historico: [] })
+  expect(sala.participantes[0].voto).toBe(8)
   sala = agir(sala, "b", { tipo: "revelar" })
   sala = agir(sala, "a", { tipo: "desfazerVoto" })
   sala = agir(sala, "a", { tipo: "votar", voto: 1 })
@@ -64,17 +69,18 @@ test("Espectadores podem revelar manualmente, mas só Votantes podem votar", () 
 test("Nova rodada e troca de Baralho descartam comandos da Rodada anterior", () => {
   let sala = salaInicial()
   sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
+  sala = agir(sala, "c", { tipo: "entrar", nome: "Eva", papel: "Espectador" })
   sala = agir(sala, "a", { tipo: "votar", voto: 5 })
   sala = agir(sala, "a", { tipo: "alternarTenhoDuvida" })
   sala = agir(sala, "a", { tipo: "alternarJaVolto" })
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "c", { tipo: "revelar" })
   sala = agir(sala, "a", { tipo: "novaRodada" })
   expect(sala.rodada.id).not.toBe("rodada-inicial")
   expect(sala.rodada.revelada).toBe(false)
   expect(sala.participantes[0]).toMatchObject({ voto: null, tenhoDuvida: false, jaVolto: true })
   sala = agir(sala, "a", { tipo: "votar", voto: 3 })
   const rodadaAnterior = sala.rodada.id
-  sala = agir(sala, "a", { tipo: "trocarBaralho", baralho: 13 })
+  sala = agir(sala, "c", { tipo: "trocarBaralho", baralho: 13 })
   expect(sala.baralho).toBe(13)
   expect(sala.rodada.id).not.toBe(rodadaAnterior)
   expect(sala.participantes[0].voto).toBeNull()
@@ -82,9 +88,9 @@ test("Nova rodada e troca de Baralho descartam comandos da Rodada anterior", () 
   sala = agir(sala, "a", { tipo: "votar", voto: 1 }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "desfazerVoto" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "alternarTenhoDuvida" }, rodadaAnterior)
-  sala = agir(sala, "a", { tipo: "revelar" }, rodadaAnterior)
+  sala = agir(sala, "c", { tipo: "revelar" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "novaRodada" }, rodadaAnterior)
-  sala = agir(sala, "a", { tipo: "trocarBaralho", baralho: 100 }, rodadaAnterior)
+  sala = agir(sala, "c", { tipo: "trocarBaralho", baralho: 100 }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "antigo" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "renomear", nome: "Ana Maria" }, rodadaAnterior)
   sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Votante" }, rodadaAnterior)
@@ -97,6 +103,7 @@ test("Nova rodada e troca de Baralho descartam comandos da Rodada anterior", () 
   expect(sala.rodada.revelada).toBe(false)
   expect(sala.participantes).toMatchObject([
     { nome: "Ana", papel: "Votante", voto: 13, tenhoDuvida: false, jaVolto: true },
+    { nome: "Eva", papel: "Espectador" },
     { nome: "Bia", papel: "Votante" },
   ])
 })
@@ -166,11 +173,12 @@ test("Pendentes incluem quem tem dúvida e respeitam Já volto e os 10 s de desc
   expect(depois.pendentes).toEqual(["a"])
   expect(depois.participantes[2].desconectado).toBe(true)
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
-  const comDuvida = projetarSala(sala, null, desconexao + 10_001)
-  expect(comDuvida.pendentes).toEqual(["a"])
-  expect(comDuvida.avisoRevelacao).toBe(true)
+  const depoisDoVoto = projetarSala(sala, null, desconexao + 10_001)
+  expect(depoisDoVoto.participantes[0]).toMatchObject({ votou: true, tenhoDuvida: false })
+  expect(depoisDoVoto.pendentes).toEqual([])
+  expect(depoisDoVoto.avisoRevelacao).toBe(false)
   sala = registrarConexao(sala, "c", true, desconexao + 10_002)
-  expect(projetarSala(sala, null, desconexao + 10_002).pendentes).toEqual(["a", "c"])
+  expect(projetarSala(sala, null, desconexao + 10_002).pendentes).toEqual(["c"])
 })
 
 test("Tenho dúvida deixa de avisar ao Revelar durante Já volto ou após desconectar", () => {
@@ -218,9 +226,10 @@ test("resultado inclui métricas, Consenso e quem se afastou pelo menos duas car
     sala = agir(sala, aparelhoId, { tipo: "entrar", nome: aparelhoId, papel: "Votante" })
     sala = agir(sala, aparelhoId, { tipo: "votar", voto })
   }
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "entrar", nome: "Eva", papel: "Espectador" })
+  sala = agir(sala, "e", { tipo: "revelar" })
   const snapshot = projetarSala(sala, null, sala.ultimaAcaoEm)
-  expect(snapshot.participantes.map(({ voto }) => voto)).toEqual([8, 8, 5, 3])
+  expect(snapshot.participantes.filter((p) => p.papel === "Votante").map(({ voto }) => voto)).toEqual([8, 8, 5, 3])
   expect(snapshot.resultado).toEqual({
     metricas: { media: 6, minimo: 3, maximo: 8, quantidade: 4 },
     consenso: { voto: 8, noConsenso: ["a", "b"], foraDaCurva: ["d"] },
@@ -233,7 +242,8 @@ test("resultado sem votos, empate e Unanimidade têm projeções distintas", () 
   sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
   sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Votante" })
   sala = agir(sala, "c", { tipo: "entrar", nome: "Caio", papel: "Votante" })
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "entrar", nome: "Eva", papel: "Espectador" })
+  sala = agir(sala, "e", { tipo: "revelar" })
   expect(projetarSala(sala, null, sala.ultimaAcaoEm).resultado).toEqual({
     metricas: { media: null, minimo: null, maximo: null, quantidade: 0 },
     consenso: null,
@@ -241,18 +251,44 @@ test("resultado sem votos, empate e Unanimidade têm projeções distintas", () 
   })
   sala = agir(sala, "a", { tipo: "novaRodada" })
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "revelar" })
   expect(projetarSala(sala, null, sala.ultimaAcaoEm).resultado?.unanimidade).toBe(false)
   sala = agir(sala, "a", { tipo: "novaRodada" })
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
   sala = agir(sala, "b", { tipo: "votar", voto: 3 })
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "revelar" })
   expect(projetarSala(sala, null, sala.ultimaAcaoEm).resultado).toMatchObject({
     consenso: null, unanimidade: false,
   })
   sala = agir(sala, "a", { tipo: "novaRodada" })
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
   sala = agir(sala, "b", { tipo: "votar", voto: 8 })
-  sala = agir(sala, "a", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "revelar" })
   expect(projetarSala(sala, null, sala.ultimaAcaoEm).resultado?.unanimidade).toBe(true)
+})
+
+test("revelar guarda a Rodada no Histórico, do mais recente para o mais antigo", () => {
+  let sala = salaInicial()
+  sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
+  sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Votante" })
+  sala = agir(sala, "a", { tipo: "votar", voto: 3 })
+  sala = agir(sala, "b", { tipo: "votar", voto: 5 })
+  sala = agir(sala, "e", { tipo: "entrar", nome: "Eva", papel: "Espectador" })
+  sala = agir(sala, "e", { tipo: "revelar" })
+  sala = agir(sala, "e", { tipo: "revelar" })
+  expect(sala.historico).toHaveLength(1)
+
+  sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "Segundo" })
+  sala = agir(sala, "a", { tipo: "novaRodada" })
+  sala = agir(sala, "a", { tipo: "votar", voto: 2 })
+  sala = agir(sala, "b", { tipo: "votar", voto: 2 })
+  sala = agir(sala, "e", { tipo: "revelar" })
+
+  const { historico } = projetarSala(sala, "a", sala.ultimaAcaoEm)
+  expect(historico.map((r) => r.itemEmDiscussao)).toEqual(["Segundo", "https://example.com/item"])
+  expect(historico[0]).toMatchObject({
+    votos: [{ nome: "Ana", voto: 2 }, { nome: "Bia", voto: 2 }],
+    resultado: { unanimidade: true, consenso: { voto: 2 } },
+  })
+  expect(historico[1].resultado.metricas).toMatchObject({ media: 4, minimo: 3, maximo: 5 })
 })

@@ -40,7 +40,7 @@ test("projeção da votação aberta combina voto otimista, papéis e presença"
 })
 
 test("resultado mantém o voto confirmado e as marcas calculadas pelo domínio", () => {
-  const sala = agir(salaComVotos(), "Bia", { tipo: "revelar" })
+  const sala = agir(salaComVotos(), "Eva", { tipo: "revelar" })
   const depois = projetarSala(sala, "Ana", 1)
   const consenso = depois.resultado?.consenso ?? null
   expect(distribuicao(depois)).toEqual({ frequencias: { 5: 2, 13: 1 }, mediana: 5 })

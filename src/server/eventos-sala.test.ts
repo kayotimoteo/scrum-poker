@@ -50,6 +50,8 @@ const decodificar = (valor?: Uint8Array) => new TextDecoder().decode(valor)
 
 test("envia snapshot inicial e projeta cada mudança para o aparelho que a recebe", async () => {
   const { codigo, eventos, registro, ana } = preparar()
+  const eva = { aparelhoId: "eva", rodadaId: ana.rodadaId }
+  registro.aplicar(codigo, { ...eva, id: "eva-entra", tipo: "entrar", nome: "Eva", papel: "Espectador" })
   const leitorAna = eventos(codigo, "ana").getReader()
   const leitorBia = eventos(codigo, "bia").getReader()
   for (const leitor of [leitorAna, leitorBia]) {
@@ -62,7 +64,7 @@ test("envia snapshot inicial e projeta cada mudança para o aparelho que a receb
   expect(paraBia).toContain('"votou":true')
   expect(paraBia).not.toContain('"voto":8')
 
-  registro.aplicar(codigo, { ...ana, id: "4", tipo: "revelar" })
+  registro.aplicar(codigo, { ...eva, id: "4", tipo: "revelar" })
   expect(decodificar((await leitorBia.read()).value)).toContain('"voto":8')
   await leitorAna.cancel()
   await leitorBia.cancel()

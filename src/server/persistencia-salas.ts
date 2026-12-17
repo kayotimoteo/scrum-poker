@@ -32,7 +32,7 @@ export function abrirPersistenciaSalas(
     const podar = banco.query<never, [number]>("DELETE FROM salas_expiradas WHERE expirada_em <= ?")
 
     return {
-      carregar: () => listar.all().map(({ estado }) => JSON.parse(estado) as Sala),
+      carregar: () => listar.all().map(({ estado }) => ({ historico: [], ...JSON.parse(estado) }) as Sala),
       gravar: (sala) => { gravar.run(sala.codigo, JSON.stringify(sala)) },
       expirar: banco.transaction((codigo, expiradaEm) => {
         marcarExpirada.run(codigo, expiradaEm)

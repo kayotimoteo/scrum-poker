@@ -44,8 +44,10 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
     try {
       await navigator.clipboard.writeText(new URL(`/s/${code}`, window.location.origin).href)
       setCopyMessage("Link copiado")
+      return true
     } catch {
       setCopyMessage("Não foi possível copiar o link")
+      return false
     }
   }
 

@@ -1,24 +1,34 @@
 import { Button } from "@base-ui/react/button"
 import { Input } from "@base-ui/react/input"
-import type { ComponentProps } from "react"
-import { useId } from "react"
+import type { ComponentProps, ReactNode } from "react"
+import { useEffect, useId, useState } from "react"
 import { normalizarCodigoSala } from "../domain/codigo-baralho"
 import { cn } from "../lib/utils"
 import { focusVisible } from "./actions"
 import { Icon } from "./icon"
 
-export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: string) => void }) {
+/** `onCopy` devolve se a cópia deu certo; o botão confirma por 2s quando sim. */
+export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: string) => Promise<boolean> }) {
   const normalized = normalizarCodigoSala(code)
+  const [copiado, setCopiado] = useState(false)
+  useEffect(() => {
+    if (!copiado) return
+    const timer = setTimeout(() => setCopiado(false), 2000)
+    return () => clearTimeout(timer)
+  }, [copiado])
   return (
     <div className="inline-flex h-9 items-center rounded-md border border-input bg-card font-mono">
       <span className="ps-3 pe-2.5 text-[11px] tracking-[0.1em] text-muted-foreground uppercase">Sala</span>
       <span className="pe-3 text-[13px] font-medium tracking-[0.04em]">{normalized ?? "—"}</span>
-      <Button disabled={!normalized} onClick={() => normalized && onCopy(normalized)} className={cn(
+      <Button disabled={!normalized} onClick={() => {
+        if (normalized) void onCopy(normalized).then((ok) => { if (ok) setCopiado(true) })
+      }} className={cn(
         "inline-flex h-full cursor-pointer items-center gap-1.5 rounded-e-[7px] border-s border-input bg-secondary px-3 font-sans text-[13px] font-medium enabled:hover:bg-accent disabled:cursor-default disabled:opacity-35",
         focusVisible,
       )}>
-        <Icon name="copy" />
-        Copiar link
+        {copiado
+          ? <span key="ok" className="inline-flex animate-[fade-in_160ms_ease] items-center gap-1.5 text-success"><Icon name="check" />Copiado</span>
+          : <span key="copiar" className="inline-flex items-center gap-1.5"><Icon name="copy" />Copiar link</span>}
       </Button>
     </div>
   )
@@ -26,20 +36,37 @@ export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: s
 
 type FieldInputProps = Omit<ComponentProps<typeof Input>, "className">
 
-export function InputField({ id, label, hint, className, "aria-describedby": describedBy, ...props }: FieldInputProps & {
+export function InputField({ id, label, hint, error, className, "aria-describedby": describedBy, ...props }: FieldInputProps & {
   label: string
   hint?: string
+  /** Mensagem de validação. Ocupa o lugar da dica enquanto existir. */
+  error?: string
   className?: string
 }) {
   const generatedId = useId()
   const inputId = id ?? generatedId
-  const description = [describedBy, hint && `${inputId}-hint`].filter(Boolean).join(" ")
+  const description = [describedBy, error ? `${inputId}-erro` : hint && `${inputId}-hint`].filter(Boolean).join(" ")
   return (
     <div className={cn("flex w-full flex-col gap-2", className)}>
-      <label htmlFor={inputId} className="text-[13px] font-medium">{label}</label>
-      <Input {...props} id={inputId} aria-describedby={description || undefined} className="h-11 w-full rounded-md border border-input bg-background px-3.5 text-[15px] caret-primary outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-accent disabled:opacity-35" />
-      {hint && <span id={`${inputId}-hint`} className="text-xs text-muted-foreground">{hint}</span>}
+      <label htmlFor={inputId} className="text-[13px] leading-5 font-medium">{label}</label>
+      <Input {...props} id={inputId} aria-invalid={error ? true : undefined} aria-describedby={description || undefined} className={cn(
+        "h-11 w-full rounded-md border border-input bg-background px-3.5 text-[15px] caret-primary outline-none motion-reduce:[caret-animation:manual] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-accent disabled:opacity-35",
+        error && "border-destructive/70 focus:border-destructive focus:ring-destructive/15",
+      )} />
+      {error
+        ? <FieldError id={`${inputId}-erro`}>{error}</FieldError>
+        : hint && <span id={`${inputId}-hint`} className="text-xs text-muted-foreground">{hint}</span>}
     </div>
+  )
+}
+
+/** Texto de erro de um campo ou do formulário: ícone, cor de alerta e entrada suave. */
+export function FieldError({ id, children, className }: { id?: string; children: ReactNode; className?: string }) {
+  return (
+    <p id={id} role="alert" className={cn("flex motion-safe:animate-field-error items-start gap-1.5 text-[13px] leading-[18px] text-destructive", className)}>
+      <Icon name="warning" weight="fill" className="mt-px size-[15px] shrink-0" />
+      <span>{children}</span>
+    </p>
   )
 }
 
@@ -67,7 +94,7 @@ export function TopicField({ label = "Item em discussão", value, meta, ...props
           <>
             <label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
             <Input id={id} value={value} ref={props.ref} onValueChange={props.onValueChange} onBlur={props.onBlur} onKeyDown={props.onKeyDown} placeholder={props.placeholder} disabled={props.disabled}
-              className={cn(valueStyle, "caret-primary outline-none placeholder:text-muted-foreground disabled:opacity-35")} />
+              className={cn(valueStyle, "caret-primary outline-none motion-reduce:[caret-animation:manual] placeholder:text-muted-foreground disabled:opacity-35")} />
           </>
         ) : (
           <>

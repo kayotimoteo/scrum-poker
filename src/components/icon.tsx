@@ -1,7 +1,7 @@
 import {
-  ArrowRight, ArrowsClockwise, CheckCircle, Coffee, Copy,
+  ArrowRight, ArrowsClockwise, CaretRight, Cards, ClockCounterClockwise, CheckCircle, Coffee, Copy,
   Eye, LinkSimple, Moon, Plus, Question, ShareNetwork, SignOut, SpeakerHigh,
-  SpeakerSlash, Spade, Sun, UsersThree, WifiSlash,
+  Keyboard, SpeakerSlash, Spade, Sun, User, UsersThree, WarningCircle, WifiSlash, X,
 } from "@phosphor-icons/react"
 
 export const icons = {
@@ -9,10 +9,15 @@ export const icons = {
   link: LinkSimple, "arrow-right": ArrowRight, users: UsersThree,
   check: CheckCircle, spade: Spade, "sign-out": SignOut, plus: Plus,
   question: Question, share: ShareNetwork, speaker: SpeakerHigh,
-  "speaker-slash": SpeakerSlash, "wifi-slash": WifiSlash,
+  "speaker-slash": SpeakerSlash, history: ClockCounterClockwise, "wifi-slash": WifiSlash,
+  warning: WarningCircle, cards: Cards, user: User, keyboard: Keyboard, "caret-right": CaretRight, x: X,
 }
 
-export function Icon({ name = "eye", className }: { name?: keyof typeof icons; className?: string }) {
+export function Icon({ name = "eye", className, weight = "bold" }: {
+  name?: keyof typeof icons
+  className?: string
+  weight?: "bold" | "fill"
+}) {
   const Glyph = icons[name]
-  return <Glyph aria-hidden="true" size="1em" weight="bold" className={className} />
+  return <Glyph aria-hidden="true" size="1em" weight={weight} className={className} />
 }
