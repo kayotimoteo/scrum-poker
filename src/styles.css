@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/geist/latin-400.css";
+@import "@fontsource/geist/latin-600.css";
+
+@custom-variant dark (&:where([data-theme="tech"], [data-theme="tech"] *));
+
+/* Tokens dos temas tech e tech-light do canvas do Scrum Poker no Doop. */
+:root,
+[data-theme="tech"] {
+  color-scheme: dark;
+  --doop-color-ground: #16181D;
+  --doop-color-surface: #1C1F25;
+  --doop-color-surface-raised: #23272E;
+  --doop-color-line: rgba(255,255,255,0.07);
+  --doop-color-ink: #E6E8EB;
+  --doop-color-ink-muted: #9BA1AB;
+  --doop-color-accent: #5B8CFF;
+  --doop-color-accent-ink: #FFFFFF;
+  --doop-color-success: #4CC985;
+  --doop-color-line-strong: rgba(255,255,255,0.13);
+  --doop-color-warning: #E5A54B;
+  --doop-color-accent-soft: rgba(91,140,255,0.13);
+  --doop-radius-sm: 6px;
+  --doop-radius-md: 8px;
+  --doop-radius-card: 10px;
+  --doop-radius-lg: 12px;
+  --doop-font-display: "Geist", system-ui, sans-serif;
+  --destructive: #f87171;
+}
+
+[data-theme="tech-light"] {
+  color-scheme: light;
+  --doop-color-ground: #FFFFFF;
+  --doop-color-surface: #FFFFFF;
+  --doop-color-surface-raised: #F6F7F9;
+  --doop-color-line: rgba(15,23,42,0.07);
+  --doop-color-ink: #111827;
+  --doop-color-ink-muted: #6B7280;
+  --doop-color-accent: #2563EB;
+  --doop-color-accent-ink: #FFFFFF;
+  --doop-color-success: #16A34A;
+  --doop-color-line-strong: rgba(15,23,42,0.13);
+  --doop-color-warning: #D97706;
+  --doop-color-accent-soft: rgba(37,99,235,0.07);
+  --doop-radius-sm: 6px;
+  --doop-radius-md: 8px;
+  --doop-radius-card: 10px;
+  --doop-radius-lg: 12px;
+  --doop-font-display: "Geist", system-ui, sans-serif;
+  --destructive: #b91c1c;
+}
+
+:root,
+[data-theme] {
+  --background: var(--doop-color-ground);
+  --foreground: var(--doop-color-ink);
+  --card: var(--doop-color-surface);
+  --card-foreground: var(--doop-color-ink);
+  --popover: var(--doop-color-surface-raised);
+  --popover-foreground: var(--doop-color-ink);
+  --primary: var(--doop-color-accent);
+  --primary-foreground: var(--doop-color-accent-ink);
+  --secondary: var(--doop-color-surface-raised);
+  --secondary-foreground: var(--doop-color-ink);
+  --muted: var(--doop-color-surface-raised);
+  --muted-foreground: var(--doop-color-ink-muted);
+  --accent: var(--doop-color-accent-soft);
+  --accent-foreground: var(--doop-color-ink);
+  --border: var(--doop-color-line);
+  --input: var(--doop-color-line-strong);
+  --ring: var(--doop-color-accent);
+  --success: var(--doop-color-success);
+  --warning: var(--doop-color-warning);
+  --radius: var(--doop-radius-card);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --font-sans: var(--doop-font-display);
+  --radius-sm: var(--doop-radius-sm);
+  --radius-md: var(--doop-radius-md);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--doop-radius-lg);
+  --font-heading: var(--font-sans);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+}
