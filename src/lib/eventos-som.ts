@@ -1,6 +1,6 @@
 import type { SnapshotSala } from "../domain/snapshot"
 
-export type SomSala = "entrou" | "meu-voto" | "voto-outro" | "todos-votaram" | "revelar" | "unanimidade" | "nova-rodada"
+export type SomSala = "entrou" | "meu-voto" | "todos-votaram" | "revelar" | "unanimidade" | "nova-rodada"
 
 export function sonsDoSnapshot(anterior: SnapshotSala | null, atual: SnapshotSala, aparelhoId: string): SomSala[] {
   if (!atual.participantes.some((p) => p.aparelhoId === aparelhoId)) return []
@@ -22,8 +22,6 @@ export function sonsDoSnapshot(anterior: SnapshotSala | null, atual: SnapshotSal
     if (anterior.pendentes.length > 0 && atual.pendentes.length === 0 &&
         anterior.pendentes.every((id) => votosNovos.has(id))) {
       sons.push("todos-votaram")
-    } else if ([...votosNovos].some((id) => id !== aparelhoId)) {
-      sons.push("voto-outro")
     }
   }
   return sons

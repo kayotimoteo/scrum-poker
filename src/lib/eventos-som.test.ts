@@ -39,7 +39,7 @@ test("saúda a própria entrada e novos Participantes sem repetir em snapshots i
 test("distingue novo Voto remoto, troca de Voto, confirmação local e último Pendente", () => {
   const { dupla } = prepararSala()
   const biaVotou = agir(dupla, "Bia", { tipo: "votar", voto: 5 })
-  expect(sons(dupla, biaVotou)).toEqual(["voto-outro"])
+  expect(sons(dupla, biaVotou)).toEqual([])
   expect(sons(biaVotou, agir(biaVotou, "Bia", { tipo: "votar", voto: 8 }))).toEqual([])
   expect(sons(biaVotou, agir(biaVotou, "Bia", { tipo: "desfazerVoto" }))).toEqual([])
   expect(sons(biaVotou, agir(biaVotou, eu, { tipo: "votar", voto: 5 }))).toEqual(["todos-votaram"])

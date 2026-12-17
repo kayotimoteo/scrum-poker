@@ -109,18 +109,16 @@ Seguir as skills de animação do Emil Kowalski (animate, motion-react, css-anim
 - Os sons são gerados **uma vez** com o ElevenLabs (Sound Effects), revisados pelo Kayo e versionados em `public/sounds` como arquivos curtos `.ogg` com fallback `.mp3`.
 - O app **não** chama o ElevenLabs em tempo de execução. Os sons tocam via Web Audio, em volume baixo e ligados por padrão.
 - O botão de mudo (M) e o volume ficam guardados no aparelho.
-- O MCP do ElevenLabs precisa estar autenticado (`/mcp`) na sessão que for gerar os sons.
 
-Prompts de partida (ajuste depois de ouvir):
+Direção: sons suaves, graves e relaxantes, sem agudos. Os prompts usados e o pós-processamento estão em [public/sounds/README.md](../public/sounds/README.md).
 
-| Som | Quando | Prompt / direção | Duração |
-|---|---|---|---|
-| `entrou` | alguém entra na Sala | soft wooden tap with a tiny airy shimmer, warm, very quiet UI notification | ~0.4 s |
-| `meu-voto` | a pessoa vota | crisp mechanical keyboard key press, single, clean, satisfying, close-miked | ~0.15 s |
-| `voto-outro` | outra pessoa vota | extremely soft muted tick, like a pencil tapping paper, barely audible | ~0.1 s |
-| `todos-votaram` | o último Pendente vota | two-note gentle ascending glass chime, soft attack, calm "ready" feeling | ~0.6 s |
-| `revelar` | ao Revelar | quick cascade of playing cards being flipped on felt, light and fast | ~0.7 s |
-| `unanimidade` | Revelar com Unanimidade | warm magical shimmer rising into a soft bright bell chord with sparkling tail, celebratory but delicate, not loud | ~1.8 s |
-| `nova-rodada` | Nova rodada | short soft card shuffle, riffle then settle | ~0.6 s |
+| Som | Quando |
+|---|---|
+| `entrou` | alguém entra na Sala |
+| `meu-voto` | a pessoa vota (arquivo escolhido pelo Kayo) |
+| `todos-votaram` | o último Pendente vota |
+| `revelar` | ao Revelar |
+| `unanimidade` | Revelar com Unanimidade |
+| `nova-rodada` | Nova rodada |
 
-Tenho dúvida e Já volto não têm som.
+O voto dos outros Participantes, Tenho dúvida e Já volto não têm som.
