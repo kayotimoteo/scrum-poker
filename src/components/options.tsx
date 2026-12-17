@@ -34,15 +34,17 @@ export function RoleOption({ role, description, icon, disabled }: {
   )
 }
 
-export function SegmentOption({ value, label, caption, disabled }: {
+export function SegmentOption({ value, label, caption, disabled, compact }: {
   value: string | number
   label: ReactNode
   caption?: string
   disabled?: boolean
+  compact?: boolean
 }) {
   return (
     <Radio.Root value={value} disabled={disabled} className={cn(
-      "group flex h-[52px] flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-sm px-2.5 hover:bg-card",
+      "group flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-sm hover:bg-card",
+      compact ? "h-9 px-[18px]" : "h-[52px] flex-1 px-2.5",
       "data-checked:bg-card data-checked:text-primary data-checked:shadow-[0_0_0_1px_color-mix(in_srgb,var(--primary)_55%,transparent),0_1px_2px_rgba(15,23,42,.08)]",
       "data-disabled:cursor-default data-disabled:opacity-35", focusVisible,
     )}>
@@ -58,19 +60,25 @@ const voteSizes = {
   sm: "h-[62px] w-[50px] rounded-md text-[22px] [&>span:first-child]:top-[5px] [&>span:first-child]:left-1.5 [&>span:first-child]:text-[9px]",
 }
 
-export function VoteKey({ value, shortcut, size = "lg", selected = false, disabled, onSelectedChange }: {
+export function VoteKey({ value, shortcut, size = "lg", selected = false, disabled, onSelectedChange, label, subdued, preview }: {
   value: number
   shortcut: string
   size?: keyof typeof voteSizes
   selected?: boolean
   disabled?: boolean
-  onSelectedChange: (selected: boolean) => void
-}) {
+  label?: string
+  subdued?: boolean
+} & (
+  | { preview: true; onSelectedChange?: never }
+  | { preview?: false; onSelectedChange: (selected: boolean) => void }
+)) {
+  const card = cn("relative grid shrink-0 place-items-center rounded-lg border border-input bg-card font-medium tracking-[-0.03em] tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.05)]", voteSizes[size])
+  if (preview) return <span className={card}>{value}</span>
   return (
-    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={`Votar ${value}`} aria-keyshortcuts={shortcut} className={cn(
-      "group relative grid shrink-0 cursor-pointer place-items-center rounded-lg border border-input bg-card font-medium tracking-[-0.03em] tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.05)] enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
+    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Votar ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
+      card, "group cursor-pointer enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
       "data-pressed:-translate-y-1 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1 data-pressed:enabled:hover:border-primary",
-      voteSizes[size], focusVisible,
+      subdued && "opacity-35 enabled:hover:opacity-100 focus-visible:opacity-100", focusVisible,
     )}>
       <span aria-hidden="true" className="absolute top-1.5 left-2 font-mono text-[10px] font-normal tracking-normal text-muted-foreground group-data-pressed:text-primary">{shortcut}</span>
       <span>{value}</span>

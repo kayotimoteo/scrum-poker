@@ -6,16 +6,17 @@ import { Icon } from "./icon"
 
 export const focusVisible = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
-export function AppHeader({ center, actions }: { center?: ReactNode; actions?: ReactNode }) {
+export function AppHeader({ center, actions, homeHref }: { center?: ReactNode; actions?: ReactNode; homeHref?: string }) {
+  const Brand = homeHref ? "a" : "div"
   return (
-    <header className="flex h-16 w-full items-center gap-5 border-b bg-background px-7 text-foreground">
-      <div className="flex shrink-0 items-center gap-2.5">
+    <header className="app-header flex h-16 w-full items-center gap-5 border-b bg-background px-7 text-foreground">
+      <Brand href={homeHref} className="flex shrink-0 items-center gap-2.5">
         <span aria-hidden="true" className="relative size-[22px]">
           <i className="absolute top-[3px] left-0 h-[18px] w-[13px] rounded-[3px] border-[1.5px] border-input" />
           <i className="absolute top-0 left-2 h-[18px] w-[13px] rounded-[3px] bg-primary" />
         </span>
         <span className="text-base font-semibold tracking-[-0.02em]">Scrum Poker</span>
-      </div>
+      </Brand>
       <div className="flex min-w-0 flex-1 items-center gap-3.5">{center}</div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </header>

@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import stylesheet from '../styles.css?url'
+import { iniciarTema, useTemaDocumento } from '../lib/tema'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -15,9 +16,11 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useTemaDocumento()
   return (
-    <html lang="pt-BR" data-theme="tech">
+    <html lang="pt-BR" data-theme="tech" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: iniciarTema }} />
         <HeadContent />
       </head>
       <body>

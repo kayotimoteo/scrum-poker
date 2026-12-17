@@ -139,3 +139,18 @@ export const recriarSala = createServerFn({ method: "POST" })
 export const salaExiste = createServerFn({ method: "GET" })
   .validator((codigo: string) => codigoSala(codigo))
   .handler(({ data: codigo }) => obterRegistroSalas().obter(codigo) !== undefined)
+
+export const consultarConvite = createServerFn({ method: "GET" })
+  .validator((codigo: string) => codigoSala(codigo))
+  .handler(({ data: codigo }) => {
+    const sala = obterRegistroSalas().obter(codigo)
+    if (!sala) return null
+    const { participantes, rodada } = projetarSala(sala, null, Date.now())
+    return {
+      nome: sala.nome,
+      revelada: rodada.revelada,
+      participantes: participantes.map(({ nome, papel, votou, desconectado, tenhoDuvida, jaVolto }) =>
+        ({ nome, papel, votou, desconectado, tenhoDuvida, jaVolto }),
+      ),
+    }
+  })

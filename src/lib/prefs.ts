@@ -7,6 +7,7 @@ import type { AcaoSala, DadosSala, Papel } from "../domain/sala"
 
 export type UltimaSala = Omit<DadosSala, "rodadaId">
 export type Tema = "sistema" | "escuro" | "claro"
+export const CHAVE_PREFS = "scrum-poker:prefs"
 export type AcaoPendente = { codigo: string; acao: AcaoSala }
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
@@ -50,7 +51,7 @@ export function criarPrefs(storage?: Armazenamento) {
     },
     atualizar: (dados) => set(dados),
   }), {
-    name: "scrum-poker:prefs",
+    name: CHAVE_PREFS,
     skipHydration: true,
     storage: createJSONStorage(() => ({
       getItem: (chave) => obterStorage()?.getItem(chave) ?? null,
