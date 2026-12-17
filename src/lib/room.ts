@@ -1,0 +1,277 @@
+import { createStore } from "zustand/vanilla"
+import { cartasDoBaralho, normalizarCodigoSala, type Voto } from "../domain/codigo-baralho"
+import type { AcaoSala, Comando, Papel } from "../domain/sala"
+import type { SnapshotSala } from "../domain/snapshot"
+import type { conectar, StatusConexaoSala } from "./conectar-sala"
+import type { AcaoNaSala, EntradaNaSala, RecriacaoSala } from "./funcoes-sala"
+import type { prefs } from "./prefs"
+
+export interface TransporteSala {
+  conectar: typeof conectar
+  entrar: (dados: EntradaNaSala) => Promise<
+    { status: "ok"; snapshot: SnapshotSala } | { status: "sala-perdida" }
+  >
+  enviarAcao: (dados: AcaoNaSala) => Promise<{ status: "ok" | "sala-perdida" }>
+  recriarSala: (dados: RecriacaoSala) => Promise<{ codigo: string; rodadaId: string }>
+}
+
+type Identidade = { nome: string; papel: Papel }
+
+export function entradaDireta({ nome, papel }: Identidade) {
+  return nome.trim()
+    ? { tipo: "direta" as const, identidade: { nome: nome.trim(), papel } }
+    : { tipo: "formulario" as const }
+}
+
+interface EstadoRoom {
+  snapshot: SnapshotSala | null
+  status: StatusConexaoSala
+  votoOtimista: Voto | null | undefined
+  entrada: "direta" | "formulario" | null
+  salaPerdida: boolean
+  abrir: (codigo: string) => () => void
+  entrarComo: (identidade: Identidade) => void
+  enviar: (comando: Exclude<Comando, { tipo: "entrar" }>) => Promise<void>
+}
+
+const salaInicial = {
+  snapshot: null,
+  status: "conectando",
+  votoOtimista: undefined,
+  entrada: null,
+  salaPerdida: false,
+} satisfies Partial<EstadoRoom>
+
+type Sessao = {
+  codigo: string
+  aparelhoId: string
+  fechar?: () => void
+  cancelarRetentativa?: () => void
+  versao: number
+  entrou: boolean
+  entrando: boolean
+  online: boolean
+}
+
+export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala) {
+  return createStore<EstadoRoom>((set, get) => {
+    let sessao: Sessao | undefined
+    let envioEmCurso: Promise<void> | undefined
+
+    function atualizarFila() {
+      if (!envioEmCurso) {
+        envioEmCurso = Promise.resolve().then(async () => {
+          try {
+            await drenarFila()
+          } finally {
+            envioEmCurso = undefined
+            // Uma nova conexão pode ter chegado enquanto o envio anterior terminava.
+            if (proximaAcao()) void atualizarFila()
+          }
+        })
+      }
+      return envioEmCurso
+    }
+
+    function proximaAcao() {
+      const atual = sessao
+      if (!atual?.entrou || !atual.online) return
+      const pendente = preferencias.getState().fila.find(({ codigo, acao }) =>
+        codigo === atual.codigo && acao.aparelhoId === atual.aparelhoId,
+      )
+      if (pendente) return { atual, pendente }
+    }
+
+    async function drenarFila() {
+      for (let proxima = proximaAcao(); proxima; proxima = proximaAcao()) {
+        const { atual, pendente } = proxima
+        const versao = atual.versao
+        let resposta
+        try {
+          resposta = await transporte.enviarAcao(pendente)
+        } catch {
+          if (sessao === atual && atual.versao === versao) tentarDeNovo(atual)
+          return
+        }
+        if (resposta.status === "sala-perdida") {
+          if (sessao === atual && atual.versao === versao) void recuperar(atual)
+          return
+        }
+        const preferenciasAtuais = preferencias.getState()
+        preferenciasAtuais.atualizar({
+          fila: preferenciasAtuais.fila.filter(({ acao }) => acao.id !== pendente.acao.id),
+          ...(pendente.acao.tipo === "sair" && preferenciasAtuais.ultimaSala?.codigo === pendente.codigo
+            ? { ultimaSala: null } : {}),
+        })
+      }
+    }
+
+    function fecharConexao(atual: Sessao) {
+      atual.versao++
+      atual.online = false
+      atual.entrando = false
+      atual.fechar?.()
+      atual.cancelarRetentativa?.()
+      atual.fechar = undefined
+      atual.cancelarRetentativa = undefined
+    }
+
+    function guardarSala(atual: Sessao) {
+      const snapshot = get().snapshot
+      if (!snapshot?.participantes.some((p) => p.aparelhoId === atual.aparelhoId)) return
+      const { codigo, nome, baralho, itemEmDiscussao } = snapshot
+      const { ultimaSala, atualizar } = preferencias.getState()
+      if (ultimaSala?.codigo === codigo && ultimaSala.nome === nome &&
+          ultimaSala.baralho === baralho && ultimaSala.itemEmDiscussao === itemEmDiscussao) return
+      atualizar({ ultimaSala: { codigo, nome, baralho, itemEmDiscussao } })
+    }
+
+    function tentarDeNovo(atual: Sessao) {
+      fecharConexao(atual)
+      set({ status: "reconectando" })
+      const timer = setTimeout(() => conectar(atual), 1_000)
+      atual.cancelarRetentativa = () => clearTimeout(timer)
+    }
+
+    async function recuperar(atual: Sessao) {
+      fecharConexao(atual)
+      atual.entrou = false
+      set({ status: "reconectando", snapshot: null, votoOtimista: undefined })
+      const dados = preferencias.getState().ultimaSala
+      if (dados?.codigo !== atual.codigo) {
+        set({ salaPerdida: true })
+        return
+      }
+      const versao = atual.versao
+      const vigente = () => sessao === atual && atual.versao === versao
+      try {
+        const { rodadaId } = await transporte.recriarSala(dados)
+        if (!vigente()) return
+        const resposta = await pedirEntrada(atual, rodadaId)
+        if (!vigente()) return
+        if (resposta.status === "ok") {
+          atual.entrou = true
+          conectar(atual)
+        } else {
+          tentarDeNovo(atual)
+        }
+      } catch {
+        if (vigente()) tentarDeNovo(atual)
+      }
+    }
+
+    function pedirEntrada(atual: Sessao, rodadaId: string) {
+      const { nome, papel } = preferencias.getState()
+      return transporte.entrar({
+        codigo: atual.codigo, aparelhoId: atual.aparelhoId, id: crypto.randomUUID(),
+        rodadaId, nome: nome.trim(), papel,
+      })
+    }
+
+    async function ingressar(atual: Sessao, rodadaId: string) {
+      atual.entrando = true
+      const versao = atual.versao
+      try {
+        const resposta = await pedirEntrada(atual, rodadaId)
+        if (sessao !== atual || atual.versao !== versao) return
+        atual.entrando = false
+        if (resposta.status === "sala-perdida") {
+          void recuperar(atual)
+          return
+        }
+        atual.entrou = true
+        if (atual.online) {
+          guardarSala(atual)
+          set({ status: "conectado" })
+          void atualizarFila()
+        }
+      } catch {
+        if (sessao === atual && atual.versao === versao) tentarDeNovo(atual)
+      }
+    }
+
+    function conectar(atual: Sessao) {
+      const versao = ++atual.versao
+      const vigente = () => sessao === atual && atual.versao === versao
+      const fechar = transporte.conectar(atual.codigo, atual.aparelhoId, (snapshot) => {
+        if (!vigente()) return
+        atual.online = true
+        set({ snapshot, votoOtimista: undefined })
+        if (atual.entrou) {
+          guardarSala(atual)
+          set({ status: "conectado" })
+          void atualizarFila()
+        } else if (!atual.entrando) {
+          void ingressar(atual, snapshot.rodada.id)
+        }
+      }, (status) => {
+        if (!vigente() || status === "conectado") return
+        atual.online = false
+        if (status === "reconectando") set({ status })
+      }, {
+        onSalaPerdida: () => { if (vigente()) void recuperar(atual) },
+      })
+      if (vigente()) atual.fechar = fechar
+      else fechar()
+    }
+
+    return {
+      ...salaInicial,
+      abrir: (codigo) => {
+        if (sessao) fecharConexao(sessao)
+        sessao = undefined
+        const canonico = normalizarCodigoSala(codigo)
+        if (!canonico) {
+          set({ ...salaInicial, salaPerdida: true })
+          return () => {}
+        }
+        const atual: Sessao = {
+          codigo: canonico, aparelhoId: preferencias.getState().inicializar(),
+          versao: 0, entrou: false, entrando: false, online: false,
+        }
+        sessao = atual
+        const entrada = entradaDireta(preferencias.getState())
+        set({ ...salaInicial, entrada: entrada.tipo })
+        if (entrada.tipo === "direta") conectar(atual)
+        return () => {
+          if (sessao !== atual) return
+          sessao = undefined
+          fecharConexao(atual)
+          set(salaInicial)
+        }
+      },
+      entrarComo: (identidade) => {
+        const entrada = entradaDireta(identidade)
+        if (!sessao || get().entrada !== "formulario" || entrada.tipo !== "direta") return
+        preferencias.getState().atualizar(entrada.identidade)
+        set({ entrada: "direta" })
+        conectar(sessao)
+      },
+      enviar: async (comando) => {
+        const atual = sessao
+        const snapshot = get().snapshot
+        if (!atual?.entrou || !snapshot) return
+        const participante = snapshot.participantes.find((p) => p.aparelhoId === atual.aparelhoId)
+        if (!participante) return
+        if (comando.tipo === "renomear" && !comando.nome.trim()) return
+        const acao: AcaoSala = {
+          ...comando, id: crypto.randomUUID(), rodadaId: snapshot.rodada.id, aparelhoId: atual.aparelhoId,
+        }
+        const { fila, atualizar } = preferencias.getState()
+        atualizar({
+          fila: [...fila, { codigo: atual.codigo, acao }],
+          ...(acao.tipo === "renomear" ? { nome: acao.nome.trim() } : {}),
+          ...(acao.tipo === "trocarPapel" ? { papel: acao.papel } : {}),
+        })
+        if (participante.papel === "Votante" && !snapshot.rodada.revelada) {
+          if (acao.tipo === "votar" && cartasDoBaralho(snapshot.baralho).includes(acao.voto)) {
+            set({ votoOtimista: acao.voto })
+          } else if (acao.tipo === "desfazerVoto") {
+            set({ votoOtimista: null })
+          }
+        }
+        if (atual.online) await atualizarFila()
+      },
+    }
+  })
+}

@@ -1,0 +1,166 @@
+import { expect, mock, test } from "bun:test"
+import { apply, recriarSala } from "../domain/sala"
+import { projetarSala, type SnapshotSala } from "../domain/snapshot"
+import type { StatusConexaoSala } from "./conectar-sala"
+import { criarPrefs } from "./prefs"
+import { criarRoom, type TransporteSala } from "./room"
+
+const codigo = "ABC234"
+
+function preparar() {
+  const dados = new Map<string, string>()
+  const storage = {
+    getItem: (chave: string) => dados.get(chave) ?? null,
+    setItem: (chave: string, valor: string) => { dados.set(chave, valor) },
+    removeItem: (chave: string) => { dados.delete(chave) },
+  }
+  const prefs = criarPrefs(storage)
+  const aparelhoId = prefs.getState().inicializar()
+  prefs.getState().atualizar({ nome: "Ana" })
+  const criarSala = (rodadaId: string) => recriarSala({
+    codigo, nome: "Time", baralho: 13, itemEmDiscussao: "Revisão", rodadaId,
+  }, 0)
+  let sala = criarSala("rodada-original")
+
+  let publicar!: (snapshot: SnapshotSala) => void
+  let status!: (status: StatusConexaoSala) => void
+  let perderSala!: () => void
+  const snapshot = () => projetarSala(sala, aparelhoId, 0)
+  const transporte = {
+    conectar: mock<TransporteSala["conectar"]>((_, __, receber, mudarStatus, opcoes) => {
+      publicar = receber
+      status = mudarStatus
+      perderSala = () => opcoes?.onSalaPerdida?.()
+      return mock(() => {})
+    }),
+    entrar: mock<TransporteSala["entrar"]>(async (entrada) => {
+      sala = apply(sala, { ...entrada, tipo: "entrar" }, 0)
+      return { status: "ok", snapshot: snapshot() }
+    }),
+    enviarAcao: mock<TransporteSala["enviarAcao"]>(async ({ acao }) => {
+      sala = apply(sala, acao, 0)
+      return { status: "ok" }
+    }),
+    recriarSala: mock<TransporteSala["recriarSala"]>(async () => {
+      sala = criarSala("rodada-nova")
+      return { codigo, rodadaId: sala.rodada.id }
+    }),
+  } satisfies TransporteSala
+  const room = criarRoom(prefs, transporte)
+  return {
+    prefs, storage, aparelhoId, room, transporte,
+    receber: () => {
+      status("conectado")
+      publicar(snapshot())
+    },
+    desconectar: () => status("reconectando"),
+    perder: () => perderSala(),
+  }
+}
+
+async function processarEventos() {
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+}
+
+test("o próprio Voto aparece imediatamente e o próximo snapshot reconcilia a sobreposição", async () => {
+  const { room, receber } = preparar()
+  room.getState().abrir(codigo)
+  receber()
+  await processarEventos()
+  receber()
+
+  const envio = room.getState().enviar({ tipo: "votar", voto: 5 })
+  expect(room.getState().votoOtimista).toBe(5)
+  expect(room.getState().snapshot?.participantes[0].voto).toBeNull()
+  await envio
+  expect(room.getState().votoOtimista).toBe(5)
+
+  receber()
+  expect(room.getState().votoOtimista).toBeUndefined()
+  expect(room.getState().snapshot?.participantes[0].voto).toBe(5)
+})
+
+test("a fila preserva IDs, Rodada e ordem depois de uma falha e recarga", async () => {
+  const { room, receber, desconectar, transporte, storage, aparelhoId } = preparar()
+  const fechar = room.getState().abrir(codigo)
+  receber()
+  await processarEventos()
+  receber()
+
+  transporte.enviarAcao.mockRejectedValueOnce(new Error("rede indisponível"))
+  await room.getState().enviar({ tipo: "votar", voto: 3 })
+  desconectar()
+  await room.getState().enviar({ tipo: "votar", voto: 8 })
+  const primeiraTentativa = transporte.enviarAcao.mock.calls[0][0]
+  expect(transporte.enviarAcao).toHaveBeenCalledTimes(1)
+  fechar()
+
+  const prefsDaRecarga = criarPrefs(storage)
+  const recarga = criarRoom(prefsDaRecarga, transporte)
+  recarga.getState().abrir(codigo)
+  receber()
+  await processarEventos()
+  receber()
+
+  expect(transporte.enviarAcao).toHaveBeenCalledTimes(3)
+  expect(transporte.enviarAcao.mock.calls[1][0]).toEqual(primeiraTentativa)
+  expect(transporte.enviarAcao.mock.calls[2][0]).toMatchObject({
+    codigo, acao: { tipo: "votar", voto: 8, aparelhoId, rodadaId: "rodada-original" },
+  })
+  expect(transporte.enviarAcao.mock.calls[2][0].acao.id).not.toBe(primeiraTentativa.acao.id)
+  expect(recarga.getState().snapshot?.participantes[0].voto).toBe(8)
+  expect(prefsDaRecarga.getState().fila).toEqual([])
+})
+
+test("uma Sala perdida é recriada sem Votos, seguida de ingresso e reconexão", async () => {
+  const { room, prefs, aparelhoId, receber, perder, transporte } = preparar()
+  room.getState().abrir(codigo)
+  receber()
+  await processarEventos()
+  receber()
+  await room.getState().enviar({ tipo: "votar", voto: 5 })
+  receber()
+  expect(room.getState().snapshot?.participantes[0].voto).toBe(5)
+
+  perder()
+  await processarEventos()
+  expect(transporte.recriarSala).toHaveBeenCalledWith({
+    codigo, nome: "Time", baralho: 13, itemEmDiscussao: "Revisão",
+  })
+  expect(transporte.entrar).toHaveBeenLastCalledWith({
+    codigo, aparelhoId, id: expect.any(String), rodadaId: "rodada-nova", nome: "Ana", papel: "Votante",
+  })
+  expect(transporte.conectar).toHaveBeenCalledTimes(2)
+  expect(room.getState().snapshot).toBeNull()
+
+  receber()
+  expect(room.getState().status).toBe("conectado")
+  expect(room.getState().snapshot?.participantes[0].voto).toBeNull()
+  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
+})
+
+test("sem nome salvo, aguarda o formulário e guarda as mudanças de perfil na Sala", async () => {
+  const { room, prefs, storage, receber, transporte } = preparar()
+  prefs.getState().atualizar({ nome: "" })
+  const fechar = room.getState().abrir(codigo)
+  expect(room.getState().entrada).toBe("formulario")
+  expect(transporte.conectar).not.toHaveBeenCalled()
+
+  room.getState().entrarComo({ nome: "Ana", papel: "Espectador" })
+  receber()
+  await processarEventos()
+  receber()
+  expect(room.getState().snapshot?.participantes[0]).toMatchObject({ nome: "Ana", papel: "Espectador" })
+
+  await room.getState().enviar({ tipo: "renomear", nome: "João" })
+  await room.getState().enviar({ tipo: "trocarPapel", papel: "Votante" })
+  receber()
+  expect(room.getState().snapshot?.participantes[0]).toMatchObject({ nome: "João", papel: "Votante" })
+  const recarga = criarPrefs(storage)
+  recarga.getState().inicializar()
+  expect(recarga.getState()).toMatchObject({ nome: "João", papel: "Votante" })
+
+  fechar()
+  expect(room.getState().snapshot).toBeNull()
+  expect(transporte.conectar.mock.results[0].value).toHaveBeenCalledTimes(1)
+})

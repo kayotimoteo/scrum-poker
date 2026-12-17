@@ -135,3 +135,7 @@ export const recriarSala = createServerFn({ method: "POST" })
     const sala = obterRegistroSalas().recriarSePerdida(data)
     return { codigo: sala.codigo, rodadaId: sala.rodada.id }
   })
+
+export const salaExiste = createServerFn({ method: "GET" })
+  .validator((codigo: string) => codigoSala(codigo))
+  .handler(({ data: codigo }) => obterRegistroSalas().obter(codigo) !== undefined)
