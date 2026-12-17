@@ -1,73 +1,88 @@
-# Turborepo starter
+![Scrum Poker — Estimate together, one card at a time](.github/assets/banner.png)
 
-This is an official Yarn v1 starter turborepo.
+# Scrum Poker
 
-## What's inside?
+Scrum Poker is a real-time planning poker app for teams estimating work together. Create a room, share the invite link, and reveal everyone's votes at once.
 
-This turborepo uses [Yarn](https://classic.yarnpkg.com/) as a package manager. It includes the following packages/apps:
+The interface is available in English and Brazilian Portuguese (pt-BR).
 
-### Apps and Packages
+## Features
 
-- `docs`: a [Next.js](https://nextjs.org) app
-- `web`: another [Next.js](https://nextjs.org) app
-- `ui`: a stub React component library shared by both `web` and `docs` applications
-- `eslint-config-custom`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `tsconfig`: `tsconfig.json`s used throughout the monorepo
+- Start a room and invite teammates by link or room code. No sign-in required.
+- Use a configurable Fibonacci-style deck. Voters can change or clear their private vote until a spectator reveals the cards.
+- Set the item under discussion as text or a link, signal that you have a question or are stepping away, and start a new round when the team is ready.
+- See the vote breakdown and celebrate unanimous votes with an animation and sound.
+- Switch between English and Brazilian Portuguese from the header. Shared room links work in either language.
+- Switch between light and dark themes, mute sounds, and use keyboard shortcuts to vote or run a round.
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+## Tech stack
 
-### Utilities
+- **Application** — TanStack Start, React 19, TypeScript, and Vite
+- **Interface** — Tailwind CSS 4, shadcn/ui, Base UI, and Motion
+- **Client state** — Zustand
+- **Hosting and real-time rooms** — Cloudflare Workers, with one SQLite-backed Durable Object per room and live updates over WebSockets
 
-This turborepo has some additional tools already setup for you:
+## Getting started
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+Install Bun 1.4.5 and Node.js 22.18 or later. Bun installs dependencies and runs the tests. Vite runs on Node.js, as required by the Cloudflare plugin.
 
-### Build
+1. Open the [Scrum Poker repository on GitHub](https://github.com/kayotimoteo/scrum-poker) and select **Fork**.
+2. Clone your fork and add the original repository as `upstream`. Replace `YOUR_GITHUB_USERNAME` with your GitHub username.
 
-To build all apps and packages, run the following command:
+   ```sh
+   git clone https://github.com/YOUR_GITHUB_USERNAME/scrum-poker.git
+   cd scrum-poker
+   git remote add upstream https://github.com/kayotimoteo/scrum-poker.git
+   ```
 
+3. Install dependencies and start the dev server.
+
+   ```sh
+   bun install
+   bun dev
+   ```
+
+Open [http://localhost:5173](http://localhost:5173). The Cloudflare Vite plugin (`@cloudflare/vite-plugin`) runs the Worker and its Durable Objects locally in `workerd`.
+
+| Command | What it does |
+| --- | --- |
+| `bun test` | Run the test suite. |
+| `bun run typecheck` | Check TypeScript types. |
+| `bun run cf-typegen` | Generate Worker types in `.cloudflare/types`. Run this before type checking after changing `cloudflare.config.ts` or if the generated types are missing. |
+| `bun run build` | Build for production into `.cloudflare/output`. |
+| `bun run preview` | Serve the production build locally after building it. |
+
+## Deploy your own copy
+
+The Worker configuration lives in [`cloudflare.config.ts`](cloudflare.config.ts). Set `worker.name` to the name you want to use in your Cloudflare account, authenticate the `cf` CLI, and deploy.
+
+```sh
+bun run cf auth login
+bun run deploy
 ```
-cd my-turborepo
-yarn run build
-```
 
-### Develop
+The deploy script runs `cf deploy`, which builds and publishes the Worker. The deploy also provisions or updates the Durable Object namespace declared in the Worker configuration. Each room gets its own object instance as needed.
 
-To develop all apps and packages, run the following command:
+## Project structure
 
-```
-cd my-turborepo
-yarn run dev
-```
+| Directory | Contents |
+| --- | --- |
+| `src/components/` | Shared UI components |
+| `src/domain/` | Room and voting rules |
+| `src/lib/` | Client utilities, preferences, and room connections |
+| `src/room/` | Active room screen and its view model |
+| `src/routes/` | TanStack Start routes |
+| `src/server/` | Server-side room logic and Durable Object integration |
+| [`docs/`](docs/) | Product notes, architecture decision records in `docs/adr/`, and animation briefs |
 
-### Remote Caching
+## Contributing
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.org/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+See the [contributing guide](CONTRIBUTING.md) for the fork workflow, checks, and translation guidelines.
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup), then enter the following commands:
+### Translations
 
-```
-cd my-turborepo
-npx turbo login
-```
+Add new message keys to both [English](messages/en.json) and [Brazilian Portuguese](messages/pt-BR.json), then use the generated Paraglide message in the UI. To add a locale, follow the [translation workflow](CONTRIBUTING.md#translations).
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+## License
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your turborepo:
-
-```
-npx turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Pipelines](https://turborepo.org/docs/core-concepts/pipelines)
-- [Caching](https://turborepo.org/docs/core-concepts/caching)
-- [Remote Caching](https://turborepo.org/docs/core-concepts/remote-caching)
-- [Scoped Tasks](https://turborepo.org/docs/core-concepts/scopes)
-- [Configuration Options](https://turborepo.org/docs/reference/configuration)
-- [CLI Usage](https://turborepo.org/docs/reference/command-line-reference)
+License to be determined.
