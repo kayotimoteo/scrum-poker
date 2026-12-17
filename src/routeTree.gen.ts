@@ -10,13 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CreateRouteImport } from './routes/create'
 import { Route as CriarRouteImport } from './routes/criar'
 import { Route as DevComponentesRouteImport } from './routes/dev.componentes'
-import { Route as SCodigoRouteImport } from './routes/s.$codigo'
+import { Route as DevComponentsRouteImport } from './routes/dev.components'
+import { Route as SCodeRouteImport } from './routes/s.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateRoute = CreateRouteImport.update({
+  id: '/create',
+  path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CriarRoute = CriarRouteImport.update({
@@ -29,44 +36,76 @@ const DevComponentesRoute = DevComponentesRouteImport.update({
   path: '/dev/componentes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SCodigoRoute = SCodigoRouteImport.update({
-  id: '/s/$codigo',
-  path: '/s/$codigo',
+const DevComponentsRoute = DevComponentsRouteImport.update({
+  id: '/dev/components',
+  path: '/dev/components',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SCodeRoute = SCodeRouteImport.update({
+  id: '/s/$code',
+  path: '/s/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/create': typeof CreateRoute
   '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
-  '/s/$codigo': typeof SCodigoRoute
+  '/dev/components': typeof DevComponentsRoute
+  '/s/$code': typeof SCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/create': typeof CreateRoute
   '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
-  '/s/$codigo': typeof SCodigoRoute
+  '/dev/components': typeof DevComponentsRoute
+  '/s/$code': typeof SCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/create': typeof CreateRoute
   '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
-  '/s/$codigo': typeof SCodigoRoute
+  '/dev/components': typeof DevComponentsRoute
+  '/s/$code': typeof SCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/criar' | '/dev/componentes' | '/s/$codigo'
+  fullPaths:
+    | '/'
+    | '/create'
+    | '/criar'
+    | '/dev/componentes'
+    | '/dev/components'
+    | '/s/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/criar' | '/dev/componentes' | '/s/$codigo'
-  id: '__root__' | '/' | '/criar' | '/dev/componentes' | '/s/$codigo'
+  to:
+    | '/'
+    | '/create'
+    | '/criar'
+    | '/dev/componentes'
+    | '/dev/components'
+    | '/s/$code'
+  id:
+    | '__root__'
+    | '/'
+    | '/create'
+    | '/criar'
+    | '/dev/componentes'
+    | '/dev/components'
+    | '/s/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CreateRoute: typeof CreateRoute
   CriarRoute: typeof CriarRoute
   DevComponentesRoute: typeof DevComponentesRoute
-  SCodigoRoute: typeof SCodigoRoute
+  DevComponentsRoute: typeof DevComponentsRoute
+  SCodeRoute: typeof SCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -76,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create': {
+      id: '/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/criar': {
@@ -92,11 +138,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevComponentesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/s/$codigo': {
-      id: '/s/$codigo'
-      path: '/s/$codigo'
-      fullPath: '/s/$codigo'
-      preLoaderRoute: typeof SCodigoRouteImport
+    '/dev/components': {
+      id: '/dev/components'
+      path: '/dev/components'
+      fullPath: '/dev/components'
+      preLoaderRoute: typeof DevComponentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$code': {
+      id: '/s/$code'
+      path: '/s/$code'
+      fullPath: '/s/$code'
+      preLoaderRoute: typeof SCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -104,9 +157,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CreateRoute: CreateRoute,
   CriarRoute: CriarRoute,
   DevComponentesRoute: DevComponentesRoute,
-  SCodigoRoute: SCodigoRoute,
+  DevComponentsRoute: DevComponentsRoute,
+  SCodeRoute: SCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

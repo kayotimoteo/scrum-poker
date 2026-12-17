@@ -1,311 +1,311 @@
 import { createStore } from "zustand/vanilla"
-import { cartasDoBaralho, normalizarCodigoSala, type Voto } from "../domain/codigo-baralho"
-import type { AcaoSala, Comando, Papel } from "../domain/sala"
-import type { SnapshotSala } from "../domain/snapshot"
-import type { conectar, StatusConexaoSala } from "./conectar-sala"
-import type { AcaoNaSala, EntradaNaSala, RecriacaoSala } from "./funcoes-sala"
+import { deckCards, normalizeRoomCode, type Vote } from "../domain/deck-code"
+import type { RoomAction, Command, Role } from "../domain/room"
+import type { RoomSnapshot } from "../domain/snapshot"
+import type { connect, RoomConnectionStatus } from "./connect-room"
+import type { RoomActionRequest, JoinRoomRequest, RecreateRoomRequest } from "./room-functions"
 import type { prefs } from "./prefs"
-import type { MotivoAusenciaSala } from "./protocolo-salas"
+import type { MissingRoomReason } from "./room-protocol"
 
-export interface TransporteSala {
-  conectar: typeof conectar
-  entrar: (dados: EntradaNaSala) => Promise<
-    { status: "ok"; snapshot: SnapshotSala } | { status: MotivoAusenciaSala }
+export interface RoomTransport {
+  connect: typeof connect
+  join: (data: JoinRoomRequest) => Promise<
+    { status: "ok"; snapshot: RoomSnapshot } | { status: MissingRoomReason }
   >
-  enviarAcao: (dados: AcaoNaSala) => Promise<{ status: "ok"; saiu?: boolean } | { status: MotivoAusenciaSala }>
-  recriarSala: (dados: RecriacaoSala) => Promise<
-    { status: "ok"; codigo: string; rodadaId: string } | { status: "sala-expirada" }
+  sendAction: (data: RoomActionRequest) => Promise<{ status: "ok"; leftRoom?: boolean } | { status: MissingRoomReason }>
+  recreateRoom: (data: RecreateRoomRequest) => Promise<
+    { status: "ok"; code: string; roundId: string } | { status: "room-expired" }
   >
 }
 
-type Identidade = { nome: string; papel: Papel }
+type JoinIdentity = { name: string; role: Role }
 
-export function entradaDireta({ nome, papel }: Identidade) {
-  return nome.trim()
-    ? { tipo: "direta" as const, identidade: { nome: nome.trim(), papel } }
-    : { tipo: "formulario" as const }
+export function directJoin({ name, role }: JoinIdentity) {
+  return name.trim()
+    ? { kind: "direct" as const, identity: { name: name.trim(), role } }
+    : { kind: "form" as const }
 }
 
-interface EstadoRoom {
-  snapshot: SnapshotSala | null
-  status: StatusConexaoSala
-  votoOtimista: Voto | null | undefined
-  entrada: "direta" | "formulario" | null
-  salaPerdida: boolean
-  salaExpirada: boolean
-  abrir: (codigo: string, expirada?: boolean) => () => void
-  entrarComo: (identidade: Identidade) => void
-  enviar: (comando: Exclude<Comando, { tipo: "entrar" }>) => Promise<void>
+interface RoomState {
+  snapshot: RoomSnapshot | null
+  status: RoomConnectionStatus
+  optimisticVote: Vote | null | undefined
+  entry: "direct" | "form" | null
+  roomLost: boolean
+  roomExpired: boolean
+  open: (code: string, expired?: boolean) => () => void
+  joinAs: (identity: JoinIdentity) => void
+  send: (command: Exclude<Command, { kind: "join" }>) => Promise<void>
 }
 
-const salaInicial = {
+const initialRoom = {
   snapshot: null,
-  status: "conectando",
-  votoOtimista: undefined,
-  entrada: null,
-  salaPerdida: false,
-  salaExpirada: false,
-} satisfies Partial<EstadoRoom>
+  status: "connecting",
+  optimisticVote: undefined,
+  entry: null,
+  roomLost: false,
+  roomExpired: false,
+} satisfies Partial<RoomState>
 
-type Sessao = {
-  codigo: string
-  aparelhoId: string
-  fechar?: () => void
-  cancelarRetentativa?: () => void
-  versao: number
-  entrou: boolean
-  entrando: boolean
+type Session = {
+  code: string
+  deviceId: string
+  close?: () => void
+  cancelRetry?: () => void
+  version: number
+  joined: boolean
+  joining: boolean
   online: boolean
 }
 
-export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala) {
-  return createStore<EstadoRoom>((set, get) => {
-    let sessao: Sessao | undefined
-    let envioEmCurso: Promise<void> | undefined
+export function createRoomStore(preferences: typeof prefs, transport: RoomTransport) {
+  return createStore<RoomState>((set, get) => {
+    let session: Session | undefined
+    let sending: Promise<void> | undefined
 
-    function atualizarFila() {
-      if (!envioEmCurso) {
-        envioEmCurso = Promise.resolve().then(async () => {
+    function processQueue() {
+      if (!sending) {
+        sending = Promise.resolve().then(async () => {
           try {
-            await drenarFila()
+            await drainQueue()
           } finally {
-            envioEmCurso = undefined
-            // Uma nova conexão pode ter chegado enquanto o envio anterior terminava.
-            if (proximaAcao()) void atualizarFila()
+            sending = undefined
+            // A new connection may have opened while the previous send was finishing.
+            if (nextQueuedAction()) void processQueue()
           }
         })
       }
-      return envioEmCurso
+      return sending
     }
 
-    function proximaAcao() {
-      const atual = sessao
-      if (!atual?.entrou || !atual.online) return
-      const pendente = preferencias.getState().fila.find(({ codigo, acao }) =>
-        codigo === atual.codigo && acao.aparelhoId === atual.aparelhoId,
+    function nextQueuedAction() {
+      const current = session
+      if (!current?.joined || !current.online) return
+      const pending = preferences.getState().queue.find(({ code, action }) =>
+        code === current.code && action.deviceId === current.deviceId,
       )
-      if (pendente) return { atual, pendente }
+      if (pending) return { current, pending }
     }
 
-    async function drenarFila() {
-      for (let proxima = proximaAcao(); proxima; proxima = proximaAcao()) {
-        const { atual, pendente } = proxima
-        const versao = atual.versao
-        let resposta
+    async function drainQueue() {
+      for (let nextAction = nextQueuedAction(); nextAction; nextAction = nextQueuedAction()) {
+        const { current, pending } = nextAction
+        const version = current.version
+        let response
         try {
-          resposta = await transporte.enviarAcao(pendente)
+          response = await transport.sendAction(pending)
         } catch {
-          if (sessao === atual && atual.versao === versao) tentarDeNovo(atual)
+          if (session === current && current.version === version) retry(current)
           return
         }
-        if (resposta.status !== "ok") {
-          if (sessao === atual && atual.versao === versao) tratarAusencia(atual, resposta.status)
+        if (response.status !== "ok") {
+          if (session === current && current.version === version) handleMissingRoom(current, response.status)
           return
         }
-        const preferenciasAtuais = preferencias.getState()
-        preferenciasAtuais.atualizar({
-          fila: preferenciasAtuais.fila.filter(({ acao }) => acao.id !== pendente.acao.id),
-          ...(resposta.saiu && preferenciasAtuais.ultimaSala?.codigo === pendente.codigo
-            ? { ultimaSala: null } : {}),
+        const currentPrefs = preferences.getState()
+        currentPrefs.update({
+          queue: currentPrefs.queue.filter(({ action }) => action.id !== pending.action.id),
+          ...(response.leftRoom && currentPrefs.lastRoom?.code === pending.code
+            ? { lastRoom: null } : {}),
         })
       }
     }
 
-    function fecharConexao(atual: Sessao) {
-      atual.versao++
-      atual.online = false
-      atual.entrando = false
-      atual.fechar?.()
-      atual.cancelarRetentativa?.()
-      atual.fechar = undefined
-      atual.cancelarRetentativa = undefined
+    function closeConnection(current: Session) {
+      current.version++
+      current.online = false
+      current.joining = false
+      current.close?.()
+      current.cancelRetry?.()
+      current.close = undefined
+      current.cancelRetry = undefined
     }
 
-    function guardarSala(atual: Sessao) {
+    function rememberRoom(current: Session) {
       const snapshot = get().snapshot
-      if (!snapshot?.participantes.some((p) => p.aparelhoId === atual.aparelhoId)) return
-      const { codigo, nome, baralho, itemEmDiscussao } = snapshot
-      const { ultimaSala, atualizar } = preferencias.getState()
-      if (ultimaSala?.codigo === codigo && ultimaSala.nome === nome &&
-          ultimaSala.baralho === baralho && ultimaSala.itemEmDiscussao === itemEmDiscussao) return
-      atualizar({ ultimaSala: { codigo, nome, baralho, itemEmDiscussao } })
+      if (!snapshot?.participants.some((p) => p.deviceId === current.deviceId)) return
+      const { code, name, deck, topic } = snapshot
+      const { lastRoom, update } = preferences.getState()
+      if (lastRoom?.code === code && lastRoom.name === name &&
+          lastRoom.deck === deck && lastRoom.topic === topic) return
+      update({ lastRoom: { code, name, deck, topic } })
     }
 
-    function expirarSala(atual: Sessao) {
-      fecharConexao(atual)
-      atual.entrou = false
-      const { ultimaSala, fila, atualizar } = preferencias.getState()
-      atualizar({
-        fila: fila.filter(({ codigo }) => codigo !== atual.codigo),
-        ...(ultimaSala?.codigo === atual.codigo ? { ultimaSala: null } : {}),
+    function expireRoom(current: Session) {
+      closeConnection(current)
+      current.joined = false
+      const { lastRoom, queue, update } = preferences.getState()
+      update({
+        queue: queue.filter(({ code }) => code !== current.code),
+        ...(lastRoom?.code === current.code ? { lastRoom: null } : {}),
       })
-      set({ ...salaInicial, salaExpirada: true })
+      set({ ...initialRoom, roomExpired: true })
     }
 
-    function tratarAusencia(atual: Sessao, motivo: MotivoAusenciaSala) {
-      if (motivo === "sala-expirada") expirarSala(atual)
-      else void recuperar(atual)
+    function handleMissingRoom(current: Session, reason: MissingRoomReason) {
+      if (reason === "room-expired") expireRoom(current)
+      else void recover(current)
     }
 
-    function tentarDeNovo(atual: Sessao) {
-      fecharConexao(atual)
-      set({ status: "reconectando" })
-      const timer = setTimeout(() => conectar(atual), 1_000)
-      atual.cancelarRetentativa = () => clearTimeout(timer)
+    function retry(current: Session) {
+      closeConnection(current)
+      set({ status: "reconnecting" })
+      const timer = setTimeout(() => connect(current), 1_000)
+      current.cancelRetry = () => clearTimeout(timer)
     }
 
-    async function recuperar(atual: Sessao) {
-      fecharConexao(atual)
-      atual.entrou = false
-      set({ status: "reconectando", snapshot: null, votoOtimista: undefined })
-      const dados = preferencias.getState().ultimaSala
-      if (dados?.codigo !== atual.codigo) {
-        set({ salaPerdida: true })
+    async function recover(current: Session) {
+      closeConnection(current)
+      current.joined = false
+      set({ status: "reconnecting", snapshot: null, optimisticVote: undefined })
+      const data = preferences.getState().lastRoom
+      if (data?.code !== current.code) {
+        set({ roomLost: true })
         return
       }
-      const versao = atual.versao
-      const vigente = () => sessao === atual && atual.versao === versao
+      const version = current.version
+      const isCurrent = () => session === current && current.version === version
       try {
-        const recriacao = await transporte.recriarSala(dados)
-        if (!vigente()) return
-        if (recriacao.status === "sala-expirada") {
-          expirarSala(atual)
+        const recreation = await transport.recreateRoom(data)
+        if (!isCurrent()) return
+        if (recreation.status === "room-expired") {
+          expireRoom(current)
           return
         }
-        const resposta = await pedirEntrada(atual, recriacao.rodadaId)
-        if (!vigente()) return
-        if (resposta.status === "ok") {
-          atual.entrou = true
-          conectar(atual)
-        } else if (resposta.status === "sala-expirada") {
-          expirarSala(atual)
+        const response = await requestJoin(current, recreation.roundId)
+        if (!isCurrent()) return
+        if (response.status === "ok") {
+          current.joined = true
+          connect(current)
+        } else if (response.status === "room-expired") {
+          expireRoom(current)
         } else {
-          tentarDeNovo(atual)
+          retry(current)
         }
       } catch {
-        if (vigente()) tentarDeNovo(atual)
+        if (isCurrent()) retry(current)
       }
     }
 
-    function pedirEntrada(atual: Sessao, rodadaId: string) {
-      const { nome, papel } = preferencias.getState()
-      return transporte.entrar({
-        codigo: atual.codigo, aparelhoId: atual.aparelhoId, id: crypto.randomUUID(),
-        rodadaId, nome: nome.trim(), papel,
+    function requestJoin(current: Session, roundId: string) {
+      const { name, role } = preferences.getState()
+      return transport.join({
+        code: current.code, deviceId: current.deviceId, id: crypto.randomUUID(),
+        roundId, name: name.trim(), role,
       })
     }
 
-    async function ingressar(atual: Sessao, rodadaId: string) {
-      atual.entrando = true
-      const versao = atual.versao
+    async function joinSession(current: Session, roundId: string) {
+      current.joining = true
+      const version = current.version
       const snapshotInicial = get().snapshot
       try {
-        const resposta = await pedirEntrada(atual, rodadaId)
-        if (sessao !== atual || atual.versao !== versao) return
-        atual.entrando = false
-        if (resposta.status !== "ok") {
-          tratarAusencia(atual, resposta.status)
+        const response = await requestJoin(current, roundId)
+        if (session !== current || current.version !== version) return
+        current.joining = false
+        if (response.status !== "ok") {
+          handleMissingRoom(current, response.status)
           return
         }
-        atual.entrou = true
-        if (atual.online) {
-          // O retorno da entrada pode chegar antes da publicação por SSE.
-          if (get().snapshot === snapshotInicial) set({ snapshot: resposta.snapshot })
-          guardarSala(atual)
-          set({ status: "conectado" })
-          void atualizarFila()
+        current.joined = true
+        if (current.online) {
+          // The join response can arrive before the WebSocket snapshot.
+          if (get().snapshot === snapshotInicial) set({ snapshot: response.snapshot })
+          rememberRoom(current)
+          set({ status: "connected" })
+          void processQueue()
         }
       } catch {
-        if (sessao === atual && atual.versao === versao) tentarDeNovo(atual)
+        if (session === current && current.version === version) retry(current)
       }
     }
 
-    function conectar(atual: Sessao) {
-      const versao = ++atual.versao
-      const vigente = () => sessao === atual && atual.versao === versao
-      const fechar = transporte.conectar(atual.codigo, atual.aparelhoId, (snapshot) => {
-        if (!vigente()) return
-        atual.online = true
-        set({ snapshot, votoOtimista: undefined })
-        if (atual.entrou) {
-          guardarSala(atual)
-          set({ status: "conectado" })
-          void atualizarFila()
-        } else if (!atual.entrando) {
-          void ingressar(atual, snapshot.rodada.id)
+    function connect(current: Session) {
+      const version = ++current.version
+      const isCurrent = () => session === current && current.version === version
+      const close = transport.connect(current.code, current.deviceId, (snapshot) => {
+        if (!isCurrent()) return
+        current.online = true
+        set({ snapshot, optimisticVote: undefined })
+        if (current.joined) {
+          rememberRoom(current)
+          set({ status: "connected" })
+          void processQueue()
+        } else if (!current.joining) {
+          void joinSession(current, snapshot.round.id)
         }
       }, (status) => {
-        if (!vigente() || status === "conectado") return
-        atual.online = false
-        if (status === "reconectando") set({ status })
+        if (!isCurrent() || status === "connected") return
+        current.online = false
+        if (status === "reconnecting") set({ status })
       }, {
-        onSalaPerdida: () => { if (vigente()) void recuperar(atual) },
-        onSalaExpirada: () => { if (vigente()) expirarSala(atual) },
+        onRoomLost: () => { if (isCurrent()) void recover(current) },
+        onRoomExpired: () => { if (isCurrent()) expireRoom(current) },
       })
-      if (vigente()) atual.fechar = fechar
-      else fechar()
+      if (isCurrent()) current.close = close
+      else close()
     }
 
     return {
-      ...salaInicial,
-      abrir: (codigo, expirada) => {
-        if (sessao) fecharConexao(sessao)
-        sessao = undefined
-        const canonico = normalizarCodigoSala(codigo)
-        if (!canonico) {
-          set({ ...salaInicial, salaPerdida: true })
+      ...initialRoom,
+      open: (code, expired) => {
+        if (session) closeConnection(session)
+        session = undefined
+        const canonical = normalizeRoomCode(code)
+        if (!canonical) {
+          set({ ...initialRoom, roomLost: true })
           return () => {}
         }
-        const atual: Sessao = {
-          codigo: canonico, aparelhoId: preferencias.getState().inicializar(),
-          versao: 0, entrou: false, entrando: false, online: false,
+        const current: Session = {
+          code: canonical, deviceId: preferences.getState().initialize(),
+          version: 0, joined: false, joining: false, online: false,
         }
-        sessao = atual
-        const entrada = entradaDireta(preferencias.getState())
-        if (expirada) {
-          expirarSala(atual)
+        session = current
+        const entry = directJoin(preferences.getState())
+        if (expired) {
+          expireRoom(current)
         } else {
-          set({ ...salaInicial, entrada: entrada.tipo })
-          if (entrada.tipo === "direta") conectar(atual)
+          set({ ...initialRoom, entry: entry.kind })
+          if (entry.kind === "direct") connect(current)
         }
         return () => {
-          if (sessao !== atual) return
-          sessao = undefined
-          fecharConexao(atual)
-          set(salaInicial)
+          if (session !== current) return
+          session = undefined
+          closeConnection(current)
+          set(initialRoom)
         }
       },
-      entrarComo: (identidade) => {
-        const entrada = entradaDireta(identidade)
-        if (!sessao || get().entrada !== "formulario" || entrada.tipo !== "direta") return
-        preferencias.getState().atualizar(entrada.identidade)
-        set({ entrada: "direta" })
-        conectar(sessao)
+      joinAs: (identity) => {
+        const entry = directJoin(identity)
+        if (!session || get().entry !== "form" || entry.kind !== "direct") return
+        preferences.getState().update(entry.identity)
+        set({ entry: "direct" })
+        connect(session)
       },
-      enviar: async (comando) => {
-        const atual = sessao
+      send: async (command) => {
+        const current = session
         const snapshot = get().snapshot
-        if (!atual?.entrou || !snapshot) return
-        const participante = snapshot.participantes.find((p) => p.aparelhoId === atual.aparelhoId)
-        if (!participante) return
-        if (comando.tipo === "renomear" && !comando.nome.trim()) return
-        const acao: AcaoSala = {
-          ...comando, id: crypto.randomUUID(), rodadaId: snapshot.rodada.id, aparelhoId: atual.aparelhoId,
+        if (!current?.joined || !snapshot) return
+        const participant = snapshot.participants.find((p) => p.deviceId === current.deviceId)
+        if (!participant) return
+        if (command.kind === "rename" && !command.name.trim()) return
+        const action: RoomAction = {
+          ...command, id: crypto.randomUUID(), roundId: snapshot.round.id, deviceId: current.deviceId,
         }
-        const { fila, atualizar } = preferencias.getState()
-        atualizar({
-          fila: [...fila, { codigo: atual.codigo, acao }],
-          ...(acao.tipo === "renomear" ? { nome: acao.nome.trim() } : {}),
-          ...(acao.tipo === "trocarPapel" ? { papel: acao.papel } : {}),
+        const { queue, update } = preferences.getState()
+        update({
+          queue: [...queue, { code: current.code, action }],
+          ...(action.kind === "rename" ? { name: action.name.trim() } : {}),
+          ...(action.kind === "changeRole" ? { role: action.role } : {}),
         })
-        if (participante.papel === "Votante" && !snapshot.rodada.revelada) {
-          if (acao.tipo === "votar" && cartasDoBaralho(snapshot.baralho).includes(acao.voto)) {
-            set({ votoOtimista: acao.voto })
-          } else if (acao.tipo === "desfazerVoto") {
-            set({ votoOtimista: null })
+        if (participant.role === "Voter" && !snapshot.round.revealed) {
+          if (action.kind === "vote" && deckCards(snapshot.deck).includes(action.vote)) {
+            set({ optimisticVote: action.vote })
+          } else if (action.kind === "clearVote") {
+            set({ optimisticVote: null })
           }
         }
-        if (atual.online) await atualizarFila()
+        if (current.online) await processQueue()
       },
     }
   })

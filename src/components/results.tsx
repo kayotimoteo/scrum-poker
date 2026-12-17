@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
-import type { Voto } from "../domain/codigo-baralho"
+import type { Vote } from "../domain/deck-code"
 import { cn } from "../lib/utils"
 
 export function Metric({ label, value, caption, tone = "default" }: {
@@ -17,7 +17,7 @@ export function Metric({ label, value, caption, tone = "default" }: {
   )
 }
 
-export function VoteProgress({ count, total, label = `${count} de ${total} votaram`, pct }: {
+export function VoteProgress({ count, total, label = `${count} of ${total} voted`, pct }: {
   count: number
   total: number
   label?: string
@@ -44,10 +44,10 @@ export function logPosition(value: number, min: number, max: number): number {
 }
 
 export function ConsensusScale({ deck, counts, top = null, growDelay }: {
-  deck: readonly Voto[]
-  counts: Readonly<Partial<Record<Voto, number>>>
-  top?: Voto | null
-  /** Segundos até as barras começarem a subir; sem ele, aparecem já no lugar. */
+  deck: readonly Vote[]
+  counts: Readonly<Partial<Record<Vote, number>>>
+  top?: Vote | null
+  /** Seconds before the bars grow. Omit to display them immediately. */
   growDelay?: number
 }) {
   if (!deck.length) return null
@@ -55,7 +55,7 @@ export function ConsensusScale({ deck, counts, top = null, growDelay }: {
   const max = Math.max(...deck)
   const peak = Math.max(6, ...deck.map(value => counts[value] ?? 0))
   return (
-    <div className="w-full px-6 font-mono" role="img" aria-label={`Distribuição dos votos. ${deck.map(value => `${value}: ${counts[value] ?? 0}${value === top ? " (mais votado)" : ""}`).join(", ")}.`}>
+    <div className="w-full px-6 font-mono" role="img" aria-label={`Vote distribution. ${deck.map(value => `${value}: ${counts[value] ?? 0}${value === top ? " (most voted)" : ""}`).join(", ")}.`}>
       <div aria-hidden="true" className="relative mb-8 h-[121px] border-b border-input">
         {deck.map((value, index) => {
           const count = counts[value] ?? 0
@@ -63,11 +63,11 @@ export function ConsensusScale({ deck, counts, top = null, growDelay }: {
           const grow = growDelay !== undefined && count > 0
           return (
             <div key={value} className="absolute bottom-0 flex w-9 -translate-x-1/2 flex-col items-center gap-1.5"
-              style={{ left: `${logPosition(value, min, max)}%`, "--atraso-barra": `${(growDelay ?? 0) + index * 0.035}s` } as CSSProperties}>
+              style={{ left: `${logPosition(value, min, max)}%`, "--bar-delay": `${(growDelay ?? 0) + index * 0.035}s` } as CSSProperties}>
               {count > 0 && <span className={cn("text-xs leading-none text-muted-foreground", highlighted && "font-semibold text-primary",
-                grow && "motion-safe:animate-barra-numero")}>{count}</span>}
+                grow && "motion-safe:animate-bar-count")}>{count}</span>}
               <span className={cn("min-h-0.5 w-[min(36px,4vw)] origin-bottom rounded-t-sm bg-muted-foreground/28", highlighted && "bg-primary",
-                grow && "motion-safe:animate-barra-cresce")} style={{ height: 96 * count / peak }} />
+                grow && "motion-safe:animate-bar-grows")} style={{ height: 96 * count / peak }} />
               <span className={cn("absolute top-[calc(100%+11px)] text-[13px] text-muted-foreground", highlighted && "font-semibold text-primary")}>{value}</span>
             </div>
           )
@@ -79,12 +79,12 @@ export function ConsensusScale({ deck, counts, top = null, growDelay }: {
 
 const pillTones = {
   live: "bg-success shadow-[0_0_0_4px_color-mix(in_srgb,var(--success)_25%,transparent)]",
-  pendente: "bg-muted-foreground",
+  pending: "bg-muted-foreground",
   done: "bg-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_25%,transparent)]",
   reconnecting: "bg-warning",
 }
 
-export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "Reconectando…" : undefined }: {
+export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "Reconnecting…" : undefined }: {
   tone?: keyof typeof pillTones
   label?: string
 }) {
@@ -94,7 +94,7 @@ export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "R
       tone === "reconnecting" && "flex w-full rounded-md border-warning/30 bg-warning/10",
     )}>
       <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full transition-[background-color,box-shadow] duration-300", pillTones[tone], (tone === "live" || tone === "reconnecting") && "animate-led motion-reduce:animate-none")} />
-      {label && <span key={label} className="motion-safe:animate-troca">{label}</span>}
+      {label && <span key={label} className="motion-safe:animate-text-change">{label}</span>}
     </div>
   )
 }

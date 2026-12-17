@@ -1,229 +1,229 @@
 import { expect, mock, test } from "bun:test"
-import { apply, recriarSala } from "../domain/sala"
-import { projetarSala, type SnapshotSala } from "../domain/snapshot"
-import type { StatusConexaoSala } from "./conectar-sala"
-import { criarPrefs } from "./prefs"
-import { criarRoom, type TransporteSala } from "./room"
+import { apply, recreateRoom } from "../domain/room"
+import { projectRoom, type RoomSnapshot } from "../domain/snapshot"
+import type { RoomConnectionStatus } from "./connect-room"
+import { createPrefs } from "./prefs"
+import { createRoomStore, type RoomTransport } from "./room"
 
-const codigo = "ABC234"
+const code = "ABC234"
 
-function preparar() {
-  const dados = new Map<string, string>()
+function setup() {
+  const data = new Map<string, string>()
   const storage = {
-    getItem: (chave: string) => dados.get(chave) ?? null,
-    setItem: (chave: string, valor: string) => { dados.set(chave, valor) },
-    removeItem: (chave: string) => { dados.delete(chave) },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
   }
-  const prefs = criarPrefs(storage)
-  const aparelhoId = prefs.getState().inicializar()
-  prefs.getState().atualizar({ nome: "Ana" })
-  const criarSala = (rodadaId: string) => recriarSala({
-    codigo, nome: "Time", baralho: 13, itemEmDiscussao: "Revisão", rodadaId,
+  const prefs = createPrefs(storage)
+  const deviceId = prefs.getState().initialize()
+  prefs.getState().update({ name: "Ana" })
+  const createRoom = (roundId: string) => recreateRoom({
+    code, name: "Team", deck: 13, topic: "Review", roundId,
   }, 0)
-  let sala = criarSala("rodada-original")
+  let roomData = createRoom("original-round")
 
-  let publicar!: (snapshot: SnapshotSala) => void
-  let status!: (status: StatusConexaoSala) => void
-  let perderSala!: () => void
-  let expirarSala!: () => void
-  const snapshot = () => projetarSala(sala, aparelhoId, 0)
-  const transporte = {
-    conectar: mock<TransporteSala["conectar"]>((_, __, receber, mudarStatus, opcoes) => {
-      publicar = receber
-      status = mudarStatus
-      perderSala = () => opcoes?.onSalaPerdida?.()
-      expirarSala = () => opcoes?.onSalaExpirada?.()
+  let publish!: (snapshot: RoomSnapshot) => void
+  let status!: (status: RoomConnectionStatus) => void
+  let loseRoom!: () => void
+  let expireRoom!: () => void
+  const snapshot = () => projectRoom(roomData, deviceId, 0)
+  const transport = {
+    connect: mock<RoomTransport["connect"]>((_, __, receive, changeStatus, options) => {
+      publish = receive
+      status = changeStatus
+      loseRoom = () => options?.onRoomLost?.()
+      expireRoom = () => options?.onRoomExpired?.()
       return mock(() => {})
     }),
-    entrar: mock<TransporteSala["entrar"]>(async (entrada) => {
-      sala = apply(sala, { ...entrada, tipo: "entrar" }, 0)
+    join: mock<RoomTransport["join"]>(async (entry) => {
+      roomData = apply(roomData, { ...entry, kind: "join" }, 0)
       return { status: "ok", snapshot: snapshot() }
     }),
-    enviarAcao: mock<TransporteSala["enviarAcao"]>(async ({ acao }) => {
-      sala = apply(sala, acao, 0)
+    sendAction: mock<RoomTransport["sendAction"]>(async ({ action }) => {
+      roomData = apply(roomData, action, 0)
       return {
         status: "ok",
-        ...(acao.tipo === "sair" ? { saiu: !sala.participantes.some((p) => p.aparelhoId === acao.aparelhoId) } : {}),
+        ...(action.kind === "leave" ? { leftRoom: !roomData.participants.some((p) => p.deviceId === action.deviceId) } : {}),
       }
     }),
-    recriarSala: mock<TransporteSala["recriarSala"]>(async () => {
-      sala = criarSala("rodada-nova")
-      return { status: "ok", codigo, rodadaId: sala.rodada.id }
+    recreateRoom: mock<RoomTransport["recreateRoom"]>(async () => {
+      roomData = createRoom("new-round")
+      return { status: "ok", code, roundId: roomData.round.id }
     }),
-  } satisfies TransporteSala
-  const room = criarRoom(prefs, transporte)
+  } satisfies RoomTransport
+  const room = createRoomStore(prefs, transport)
   return {
-    prefs, storage, aparelhoId, room, transporte,
-    receber: () => {
-      status("conectado")
-      publicar(snapshot())
+    prefs, storage, deviceId, room, transport,
+    receive: () => {
+      status("connected")
+      publish(snapshot())
     },
-    desconectar: () => status("reconectando"),
-    perder: () => perderSala(),
-    expirar: () => expirarSala(),
+    disconnect: () => status("reconnecting"),
+    lose: () => loseRoom(),
+    expire: () => expireRoom(),
   }
 }
 
-async function processarEventos() {
+async function processEvents() {
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
 }
 
-test("mostra a própria participação quando a resposta de entrada chega antes do SSE", async () => {
-  const { room, receber, aparelhoId, prefs } = preparar()
-  const fechar = room.getState().abrir(codigo)
-  receber()
-  expect(room.getState().snapshot?.participantes).toEqual([])
-  await processarEventos()
-  expect(room.getState().status).toBe("conectado")
-  expect(room.getState().snapshot?.participantes[0]?.aparelhoId).toBe(aparelhoId)
-  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
-  fechar()
+test("shows the local participant when the join response precedes the WebSocket snapshot", async () => {
+  const { room, receive, deviceId, prefs } = setup()
+  const close = room.getState().open(code)
+  receive()
+  expect(room.getState().snapshot?.participants).toEqual([])
+  await processEvents()
+  expect(room.getState().status).toBe("connected")
+  expect(room.getState().snapshot?.participants[0]?.deviceId).toBe(deviceId)
+  expect(prefs.getState().lastRoom?.code).toBe(code)
+  close()
 })
 
-test("o próprio Voto aparece imediatamente e o próximo snapshot reconcilia a sobreposição", async () => {
-  const { room, receber } = preparar()
-  room.getState().abrir(codigo)
-  receber()
-  await processarEventos()
-  receber()
+test("shows the local vote immediately and reconciles the overlay on the next snapshot", async () => {
+  const { room, receive } = setup()
+  room.getState().open(code)
+  receive()
+  await processEvents()
+  receive()
 
-  const envio = room.getState().enviar({ tipo: "votar", voto: 5 })
-  expect(room.getState().votoOtimista).toBe(5)
-  expect(room.getState().snapshot?.participantes[0].voto).toBeNull()
-  await envio
-  expect(room.getState().votoOtimista).toBe(5)
+  const submission = room.getState().send({ kind: "vote", vote: 5 })
+  expect(room.getState().optimisticVote).toBe(5)
+  expect(room.getState().snapshot?.participants[0].vote).toBeNull()
+  await submission
+  expect(room.getState().optimisticVote).toBe(5)
 
-  receber()
-  expect(room.getState().votoOtimista).toBeUndefined()
-  expect(room.getState().snapshot?.participantes[0].voto).toBe(5)
+  receive()
+  expect(room.getState().optimisticVote).toBeUndefined()
+  expect(room.getState().snapshot?.participants[0].vote).toBe(5)
 })
 
-test("a fila preserva IDs, Rodada e ordem depois de uma falha e recarga", async () => {
-  const { room, receber, desconectar, transporte, storage, aparelhoId } = preparar()
-  const fechar = room.getState().abrir(codigo)
-  receber()
-  await processarEventos()
-  receber()
+test("keeps action IDs, round, and order across failure and reload", async () => {
+  const { room, receive, disconnect, transport, storage, deviceId } = setup()
+  const close = room.getState().open(code)
+  receive()
+  await processEvents()
+  receive()
 
-  transporte.enviarAcao.mockRejectedValueOnce(new Error("rede indisponível"))
-  await room.getState().enviar({ tipo: "votar", voto: 3 })
-  desconectar()
-  await room.getState().enviar({ tipo: "votar", voto: 8 })
-  const primeiraTentativa = transporte.enviarAcao.mock.calls[0][0]
-  expect(transporte.enviarAcao).toHaveBeenCalledTimes(1)
-  fechar()
+  transport.sendAction.mockRejectedValueOnce(new Error("network unavailable"))
+  await room.getState().send({ kind: "vote", vote: 3 })
+  disconnect()
+  await room.getState().send({ kind: "vote", vote: 8 })
+  const firstAttempt = transport.sendAction.mock.calls[0][0]
+  expect(transport.sendAction).toHaveBeenCalledTimes(1)
+  close()
 
-  const prefsDaRecarga = criarPrefs(storage)
-  const recarga = criarRoom(prefsDaRecarga, transporte)
-  recarga.getState().abrir(codigo)
-  receber()
-  await processarEventos()
-  receber()
+  const reloadedPrefs = createPrefs(storage)
+  const reloaded = createRoomStore(reloadedPrefs, transport)
+  reloaded.getState().open(code)
+  receive()
+  await processEvents()
+  receive()
 
-  expect(transporte.enviarAcao).toHaveBeenCalledTimes(3)
-  expect(transporte.enviarAcao.mock.calls[1][0]).toEqual(primeiraTentativa)
-  expect(transporte.enviarAcao.mock.calls[2][0]).toMatchObject({
-    codigo, acao: { tipo: "votar", voto: 8, aparelhoId, rodadaId: "rodada-original" },
+  expect(transport.sendAction).toHaveBeenCalledTimes(3)
+  expect(transport.sendAction.mock.calls[1][0]).toEqual(firstAttempt)
+  expect(transport.sendAction.mock.calls[2][0]).toMatchObject({
+    code, action: { kind: "vote", vote: 8, deviceId, roundId: "original-round" },
   })
-  expect(transporte.enviarAcao.mock.calls[2][0].acao.id).not.toBe(primeiraTentativa.acao.id)
-  expect(recarga.getState().snapshot?.participantes[0].voto).toBe(8)
-  expect(prefsDaRecarga.getState().fila).toEqual([])
+  expect(transport.sendAction.mock.calls[2][0].action.id).not.toBe(firstAttempt.action.id)
+  expect(reloaded.getState().snapshot?.participants[0].vote).toBe(8)
+  expect(reloadedPrefs.getState().queue).toEqual([])
 })
 
-test("uma Sala perdida é recriada sem Votos, seguida de ingresso e reconexão", async () => {
-  const { room, prefs, aparelhoId, receber, perder, transporte } = preparar()
-  room.getState().abrir(codigo)
-  receber()
-  await processarEventos()
-  receber()
-  await room.getState().enviar({ tipo: "votar", voto: 5 })
-  receber()
-  expect(room.getState().snapshot?.participantes[0].voto).toBe(5)
+test("recreates a lost room with no votes, then joins and reconnects", async () => {
+  const { room, prefs, deviceId, receive, lose, transport } = setup()
+  room.getState().open(code)
+  receive()
+  await processEvents()
+  receive()
+  await room.getState().send({ kind: "vote", vote: 5 })
+  receive()
+  expect(room.getState().snapshot?.participants[0].vote).toBe(5)
 
-  perder()
-  await processarEventos()
-  expect(transporte.recriarSala).toHaveBeenCalledWith({
-    codigo, nome: "Time", baralho: 13, itemEmDiscussao: "Revisão",
+  lose()
+  await processEvents()
+  expect(transport.recreateRoom).toHaveBeenCalledWith({
+    code, name: "Team", deck: 13, topic: "Review",
   })
-  expect(transporte.entrar).toHaveBeenLastCalledWith({
-    codigo, aparelhoId, id: expect.any(String), rodadaId: "rodada-nova", nome: "Ana", papel: "Votante",
+  expect(transport.join).toHaveBeenLastCalledWith({
+    code, deviceId, id: expect.any(String), roundId: "new-round", name: "Ana", role: "Voter",
   })
-  expect(transporte.conectar).toHaveBeenCalledTimes(2)
+  expect(transport.connect).toHaveBeenCalledTimes(2)
   expect(room.getState().snapshot).toBeNull()
 
-  receber()
-  expect(room.getState().status).toBe("conectado")
-  expect(room.getState().snapshot?.participantes[0].voto).toBeNull()
-  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
+  receive()
+  expect(room.getState().status).toBe("connected")
+  expect(room.getState().snapshot?.participants[0].vote).toBeNull()
+  expect(prefs.getState().lastRoom?.code).toBe(code)
 })
 
-test("sem nome salvo, aguarda o formulário e guarda as mudanças de perfil na Sala", async () => {
-  const { room, prefs, storage, receber, transporte } = preparar()
-  prefs.getState().atualizar({ nome: "" })
-  const fechar = room.getState().abrir(codigo)
-  expect(room.getState().entrada).toBe("formulario")
-  expect(transporte.conectar).not.toHaveBeenCalled()
+test("waits for the form without a saved name and retains profile updates", async () => {
+  const { room, prefs, storage, receive, transport } = setup()
+  prefs.getState().update({ name: "" })
+  const close = room.getState().open(code)
+  expect(room.getState().entry).toBe("form")
+  expect(transport.connect).not.toHaveBeenCalled()
 
-  room.getState().entrarComo({ nome: "Ana", papel: "Espectador" })
-  receber()
-  await processarEventos()
-  receber()
-  expect(room.getState().snapshot?.participantes[0]).toMatchObject({ nome: "Ana", papel: "Espectador" })
+  room.getState().joinAs({ name: "Ana", role: "Spectator" })
+  receive()
+  await processEvents()
+  receive()
+  expect(room.getState().snapshot?.participants[0]).toMatchObject({ name: "Ana", role: "Spectator" })
 
-  await room.getState().enviar({ tipo: "renomear", nome: "João" })
-  await room.getState().enviar({ tipo: "trocarPapel", papel: "Votante" })
-  expect(transporte.enviarAcao.mock.calls.map(([{ acao }]) => [acao.tipo, acao.rodadaId]))
-    .toEqual([["renomear", "rodada-original"], ["trocarPapel", "rodada-original"]])
-  receber()
-  expect(room.getState().snapshot?.participantes[0]).toMatchObject({ nome: "João", papel: "Votante" })
-  const recarga = criarPrefs(storage)
-  recarga.getState().inicializar()
-  expect(recarga.getState()).toMatchObject({ nome: "João", papel: "Votante" })
+  await room.getState().send({ kind: "rename", name: "Jordan" })
+  await room.getState().send({ kind: "changeRole", role: "Voter" })
+  expect(transport.sendAction.mock.calls.map(([{ action }]) => [action.kind, action.roundId]))
+    .toEqual([["rename", "original-round"], ["changeRole", "original-round"]])
+  receive()
+  expect(room.getState().snapshot?.participants[0]).toMatchObject({ name: "Jordan", role: "Voter" })
+  const reloaded = createPrefs(storage)
+  reloaded.getState().initialize()
+  expect(reloaded.getState()).toMatchObject({ name: "Jordan", role: "Voter" })
 
-  fechar()
+  close()
   expect(room.getState().snapshot).toBeNull()
-  expect(transporte.conectar.mock.results[0].value).toHaveBeenCalledTimes(1)
+  expect(transport.connect.mock.results[0].value).toHaveBeenCalledTimes(1)
 })
 
-test.each(["SSE", "ação", "entrada", "recriação"] as const)(
-  "expiração por %s encerra a Sala e limpa as preferências",
-  async (origem) => {
-    const { room, prefs, receber, perder, expirar, transporte } = preparar()
-    prefs.getState().atualizar({ ultimaSala: { codigo, nome: "Time", baralho: 13, itemEmDiscussao: "" } })
-    room.getState().abrir(codigo)
-    if (origem === "entrada") transporte.entrar.mockResolvedValueOnce({ status: "sala-expirada" })
-    receber()
-    await processarEventos()
+test.each(["WebSocket", "action", "join", "recreation"] as const)(
+  "expiration through %s closes the room and clears preferences",
+  async (source) => {
+    const { room, prefs, receive, lose, expire, transport } = setup()
+    prefs.getState().update({ lastRoom: { code, name: "Team", deck: 13, topic: "" } })
+    room.getState().open(code)
+    if (source === "join") transport.join.mockResolvedValueOnce({ status: "room-expired" })
+    receive()
+    await processEvents()
 
-    if (origem === "SSE") expirar()
-    if (origem === "ação") {
-      transporte.enviarAcao.mockResolvedValueOnce({ status: "sala-expirada" })
-      await room.getState().enviar({ tipo: "votar", voto: 5 })
+    if (source === "WebSocket") expire()
+    if (source === "action") {
+      transport.sendAction.mockResolvedValueOnce({ status: "room-expired" })
+      await room.getState().send({ kind: "vote", vote: 5 })
     }
-    if (origem === "recriação") {
-      transporte.recriarSala.mockResolvedValueOnce({ status: "sala-expirada" })
-      perder()
-      await processarEventos()
+    if (source === "recreation") {
+      transport.recreateRoom.mockResolvedValueOnce({ status: "room-expired" })
+      lose()
+      await processEvents()
     }
 
-    expect(room.getState()).toMatchObject({ salaExpirada: true, snapshot: null })
-    expect(prefs.getState()).toMatchObject({ ultimaSala: null, fila: [] })
-    expect(transporte.recriarSala).toHaveBeenCalledTimes(origem === "recriação" ? 1 : 0)
-    expect(transporte.conectar).toHaveBeenCalledTimes(1)
+    expect(room.getState()).toMatchObject({ roomExpired: true, snapshot: null })
+    expect(prefs.getState()).toMatchObject({ lastRoom: null, queue: [] })
+    expect(transport.recreateRoom).toHaveBeenCalledTimes(source === "recreation" ? 1 : 0)
+    expect(transport.connect).toHaveBeenCalledTimes(1)
   },
 )
 
-test("Sair descartado pelo servidor mantém a última Sala e sai da fila", async () => {
-  const { room, prefs, receber, transporte } = preparar()
-  room.getState().abrir(codigo)
-  receber()
-  await processarEventos()
+test("a rejected leave action keeps the last room and clears the action from the queue", async () => {
+  const { room, prefs, receive, transport } = setup()
+  room.getState().open(code)
+  receive()
+  await processEvents()
 
-  transporte.enviarAcao.mockResolvedValueOnce({ status: "ok", saiu: false })
-  await room.getState().enviar({ tipo: "sair" })
+  transport.sendAction.mockResolvedValueOnce({ status: "ok", leftRoom: false })
+  await room.getState().send({ kind: "leave" })
 
-  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
-  expect(prefs.getState().fila).toEqual([])
-  await room.getState().enviar({ tipo: "sair" })
-  expect(prefs.getState().ultimaSala).toBeNull()
+  expect(prefs.getState().lastRoom?.code).toBe(code)
+  expect(prefs.getState().queue).toEqual([])
+  await room.getState().send({ kind: "leave" })
+  expect(prefs.getState().lastRoom).toBeNull()
 })

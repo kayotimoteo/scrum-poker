@@ -9,7 +9,7 @@
 
 @custom-variant dark (&:where([data-theme="tech"], [data-theme="tech"] *));
 
-/* Tokens dos temas tech e tech-light do canvas do Scrum Poker no Doop. */
+/* Theme tokens for tech and tech-light from the Scrum Poker canvas in Doop. */
 :root,
 [data-theme="tech"] {
   color-scheme: dark;
@@ -122,8 +122,8 @@
   }
 }
 
-/* Animações do app, expostas como utilitários `animate-*`. Os keyframes ficam fora do @theme para
-   valerem também em `animate-[nome_duração_...]` quando um uso precisa de outro tempo ou atraso. */
+/* Animation utilities use keyframes outside @theme so arbitrary
+   animation utilities can reuse them with a different duration or delay. */
 @theme {
   --animate-fade-in: fade-in 280ms ease both;
   --animate-surge: fade-in 200ms ease 60ms both;
@@ -135,27 +135,27 @@
   --animate-code-content: code-content 240ms cubic-bezier(.23, 1, .32, 1) 40ms both;
   --animate-connecting-in: connecting-in 260ms cubic-bezier(.23, 1, .32, 1) 220ms both;
   --animate-connecting-sweep: connecting-sweep 1.4s ease-in-out 220ms 3;
-  --animate-fundo-sai: fundo-sai 480ms ease 80ms both;
-  --animate-brilho: brilho-unanimidade 480ms cubic-bezier(.23, 1, .32, 1) var(--atraso-unanimidade, 0s) both;
-  --animate-carta-pousa: carta-pousa 320ms cubic-bezier(.23, 1, .32, 1) both;
-  --animate-barra-cresce: barra-cresce 420ms cubic-bezier(.25, 1, .5, 1) var(--atraso-barra, 0s) both;
-  --animate-barra-numero: fade-in 200ms ease calc(var(--atraso-barra, 0s) + 280ms) both;
-  --animate-troca: troca 220ms cubic-bezier(.23, 1, .32, 1) both;
+  --animate-backdrop-out: backdrop-out 480ms ease 80ms both;
+  --animate-shine: unanimity-shine 480ms cubic-bezier(.23, 1, .32, 1) var(--unanimity-delay, 0s) both;
+  --animate-card-lands: card-lands 320ms cubic-bezier(.23, 1, .32, 1) both;
+  --animate-bar-grows: bar-grows 420ms cubic-bezier(.25, 1, .5, 1) var(--bar-delay, 0s) both;
+  --animate-bar-count: fade-in 200ms ease calc(var(--bar-delay, 0s) + 280ms) both;
+  --animate-text-change: text-change 220ms cubic-bezier(.23, 1, .32, 1) both;
 }
 
-/* Quando alguém vota, a carta cai na mesa: vem de cima, levemente girada, e assenta. */
-@keyframes carta-pousa {
+/* When someone votes, their card drops in at a slight angle and settles. */
+@keyframes card-lands {
   from { opacity: 0; transform: translateY(-14px) rotate(-10deg) scale(.9); }
   60% { opacity: 1; }
 }
 
-/* As barras do resultado sobem a partir da linha de base, uma depois da outra. */
-@keyframes barra-cresce {
+/* Result bars rise from the baseline in sequence. */
+@keyframes bar-grows {
   from { transform: scaleY(0); }
 }
 
-/* Troca de texto curta: o novo valor chega de baixo, sem empurrar o layout. */
-@keyframes troca {
+/* New text slides up briefly without shifting the layout. */
+@keyframes text-change {
   from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
 }
 
@@ -163,7 +163,7 @@
   from { opacity: 0; }
 }
 
-/* O erro desce do campo: entra rápido e sem saltar, para avisar sem alarmar. */
+/* Field errors slide in quickly with no bounce. */
 @keyframes field-error-in {
   from { opacity: 0; transform: translateY(-4px); }
 }
@@ -181,8 +181,8 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* O campo do código abre a partir dos botões: a altura cresce e empurra o resto com suavidade.
-   A margem negativa anula o gap do hero, para que nada pule no primeiro quadro. */
+/* The code field expands below the buttons and moves the content down smoothly.
+   The negative margin offsets the hero gap to prevent a jump on the first frame. */
 @keyframes code-open {
   from { grid-template-rows: 0fr; margin-top: -28px; }
 }
@@ -200,12 +200,12 @@
   75% { transform: translateX(40px); }
 }
 
-/* O brilho e a grade da entrada se dissolvem quando a Sala aparece, em vez de trocar de uma vez. */
-@keyframes fundo-sai {
+/* The entry glow and grid fade out as the room appears. */
+@keyframes backdrop-out {
   to { opacity: 0; visibility: hidden; }
 }
 
-@keyframes brilho-unanimidade {
+@keyframes unanimity-shine {
   0% { opacity: 0; transform: translateX(-100%); }
   25% { opacity: .14; }
   100% { opacity: 0; transform: translateX(100%); }

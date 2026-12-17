@@ -1,37 +1,59 @@
 import { expect, test } from "bun:test"
-import { criarPrefs } from "./prefs"
+import { createPrefs, PREFS_KEY } from "./prefs"
 
-function armazenamentoEmMemoria(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
-  const dados = new Map<string, string>()
+function memoryStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  const data = new Map<string, string>()
   return {
-    getItem: (chave) => dados.get(chave) ?? null,
-    setItem: (chave, valor) => { dados.set(chave, valor) },
-    removeItem: (chave) => { dados.delete(chave) },
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value) },
+    removeItem: (key) => { data.delete(key) },
   }
 }
 
-test("preferências começam com os padrões e mantêm a identidade do aparelho ao recarregar", () => {
-  const storage = armazenamentoEmMemoria()
-  const prefs = criarPrefs(storage)
+test("preferences start with defaults and retain the device ID on reload", () => {
+  const storage = memoryStorage()
+  const prefs = createPrefs(storage)
   expect(prefs.getState()).toMatchObject({
-    aparelhoId: null, nome: "", papel: "Votante", tema: "sistema",
-    mudo: false, volume: 0.2, ultimaSala: null,
+    deviceId: null, name: "", role: "Voter", theme: "system",
+    muted: false, volume: 0.2, lastRoom: null,
   })
 
-  const id = prefs.getState().inicializar()
-  const recargaSemEdicao = criarPrefs(storage)
-  expect(recargaSemEdicao.getState().inicializar()).toBe(id)
-  prefs.getState().atualizar({
-    nome: "João", papel: "Espectador", tema: "claro", mudo: true, volume: 0.4,
-    ultimoNomeSala: "Time", ultimoBaralho: 20,
-    ultimaSala: { codigo: "ABC234", nome: "Time", baralho: 20, itemEmDiscussao: "Revisão" },
+  const id = prefs.getState().initialize()
+  const reloadedUnchanged = createPrefs(storage)
+  expect(reloadedUnchanged.getState().initialize()).toBe(id)
+  prefs.getState().update({
+    name: "Jordan", role: "Spectator", theme: "light", muted: true, volume: 0.4,
+    lastRoomName: "Team", lastDeck: 20,
+    lastRoom: { code: "ABC234", name: "Team", deck: 20, topic: "Review" },
   })
 
-  const recarga = criarPrefs(storage)
-  expect(recarga.getState().inicializar()).toBe(id)
-  expect(recarga.getState()).toMatchObject({
-    aparelhoId: id, nome: "João", papel: "Espectador", tema: "claro", mudo: true, volume: 0.4,
-    ultimoNomeSala: "Time", ultimoBaralho: 20,
-    ultimaSala: { codigo: "ABC234", nome: "Time", baralho: 20, itemEmDiscussao: "Revisão" },
+  // A previously deployed client can still read what this version writes.
+  expect(JSON.parse(storage.getItem(PREFS_KEY)!)).toEqual({
+    version: 0,
+    state: {
+      aparelhoId: id, nome: "Jordan", papel: "Espectador", tema: "claro", mudo: true, volume: 0.4,
+      ultimoNomeSala: "Team", ultimoBaralho: 20,
+      ultimaSala: { codigo: "ABC234", nome: "Team", baralho: 20, itemEmDiscussao: "Review" },
+      fila: [],
+    },
+  })
+
+  // A queued action from an older version must hydrate with its round and exact text.
+  const original = JSON.parse(storage.getItem(PREFS_KEY)!)
+  original.state.fila = [{
+    codigo: "ABC234",
+    acao: { tipo: "trocarItemEmDiscussao", id: "action-1", aparelhoId: id, rodadaId: "round-1", itemEmDiscussao: "sair" },
+  }]
+  storage.setItem(PREFS_KEY, JSON.stringify(original))
+  const reloaded = createPrefs(storage)
+  expect(reloaded.getState().initialize()).toBe(id)
+  expect(reloaded.getState()).toMatchObject({
+    deviceId: id, name: "Jordan", role: "Spectator", theme: "light", muted: true, volume: 0.4,
+    lastRoomName: "Team", lastDeck: 20,
+    lastRoom: { code: "ABC234", name: "Team", deck: 20, topic: "Review" },
+    queue: [{
+      code: "ABC234",
+      action: { kind: "changeTopic", id: "action-1", deviceId: id, roundId: "round-1", topic: "sair" },
+    }],
   })
 })

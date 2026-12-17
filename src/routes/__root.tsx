@@ -4,43 +4,43 @@ import { getRequestUrl } from '@tanstack/react-start/server'
 import { MotionConfig } from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
 import stylesheet from '../styles.css?url'
-import { Avisos } from '../components/toast'
-import { iniciarTema, useTemaDocumento } from '../lib/tema'
-import { habilitarSonsDaSala } from '../lib/sons-sala'
+import { Notifications } from '../components/toast'
+import { initializeTheme, useDocumentTheme } from '../lib/theme'
+import { enableRoomSounds } from '../lib/room-sounds'
 
-const obterOrigem = createIsomorphicFn()
+const getOrigin = createIsomorphicFn()
   .server(() => getRequestUrl().origin)
   .client(() => window.location.origin)
 
-const titulo = 'Scrum Poker'
-const descricao = 'Estimativas rápidas. Decisões em minutos. Crie uma sala e estime com seu time, sem cadastro.'
-const imagemAlt = 'Scrum Poker. Estimativas rápidas. Decisões em minutos.'
+const title = 'Scrum Poker'
+const description = 'Quick estimates. Decisions in minutes. Create a room and estimate with your team. No sign-up required.'
+const imageAlt = 'Scrum Poker. Quick estimates. Decisions in minutes.'
 
 export const Route = createRootRoute({
-  loader: obterOrigem,
-  head: ({ loaderData: origem, matches }) => {
-    const imagem = `${origem}/og-scrum-poker.png`
+  loader: getOrigin,
+  head: ({ loaderData: source, matches }) => {
+    const image = `${source}/og-scrum-poker.png`
     return {
       meta: [
         { charSet: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { title: titulo },
-        { name: 'description', content: descricao },
+        { title: title },
+        { name: 'description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:locale', content: 'pt_BR' },
-        { property: 'og:title', content: titulo },
-        { property: 'og:description', content: descricao },
-        { property: 'og:url', content: `${origem}${matches.at(-1)?.pathname ?? '/'}` },
-        { property: 'og:image', content: imagem },
+        { property: 'og:locale', content: 'en_US' },
+        { property: 'og:title', content: title },
+        { property: 'og:description', content: description },
+        { property: 'og:url', content: `${source}${matches.at(-1)?.pathname ?? '/'}` },
+        { property: 'og:image', content: image },
         { property: 'og:image:type', content: 'image/png' },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
-        { property: 'og:image:alt', content: imagemAlt },
+        { property: 'og:image:alt', content: imageAlt },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:title', content: titulo },
-        { name: 'twitter:description', content: descricao },
-        { name: 'twitter:image', content: imagem },
-        { name: 'twitter:image:alt', content: imagemAlt },
+        { name: 'twitter:title', content: title },
+        { name: 'twitter:description', content: description },
+        { name: 'twitter:image', content: image },
+        { name: 'twitter:image:alt', content: imageAlt },
       ],
       links: [
         { rel: 'stylesheet', href: stylesheet },
@@ -52,16 +52,16 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
-  useTemaDocumento()
-  useEffect(habilitarSonsDaSala, [])
+  useDocumentTheme()
+  useEffect(enableRoomSounds, [])
   return (
-    <html lang="pt-BR" data-theme="tech" suppressHydrationWarning>
+    <html lang="en-US" data-theme="tech" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: iniciarTema }} />
+        <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
         <HeadContent />
       </head>
       <body>
-        <MotionConfig reducedMotion="user"><Avisos>{children}</Avisos></MotionConfig>
+        <MotionConfig reducedMotion="user"><Notifications>{children}</Notifications></MotionConfig>
         <Scripts />
       </body>
     </html>

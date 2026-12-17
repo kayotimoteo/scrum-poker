@@ -1,105 +1,105 @@
-import { cartasDoBaralho, type Voto } from "./codigo-baralho"
-import type { Participante, RodadaRevelada, Sala } from "./sala"
+import { deckCards, type Vote } from "./deck-code"
+import type { Participant, RevealedRound, Room } from "./room"
 
-export const TOLERANCIA_DESCONEXAO_MS = 10_000
+export const DISCONNECT_GRACE_MS = 10_000
 
-type ParticipantePublico = Pick<Participante, "aparelhoId" | "nome" | "papel" | "tenhoDuvida" | "jaVolto"> & {
-  desconectado: boolean
-  votou: boolean
-  voto?: Voto | null
+type PublicParticipant = Pick<Participant, "deviceId" | "name" | "role" | "hasQuestion" | "away"> & {
+  disconnected: boolean
+  voted: boolean
+  vote?: Vote | null
 }
 
-interface Resultado {
-  metricas: { media: number | null; minimo: Voto | null; maximo: Voto | null; quantidade: number }
-  consenso: { voto: Voto; noConsenso: readonly string[]; foraDaCurva: readonly string[] } | null
-  unanimidade: boolean
+interface Result {
+  metrics: { average: number | null; minimum: Vote | null; maximum: Vote | null; count: number }
+  consensus: { vote: Vote; inConsensus: readonly string[]; outliers: readonly string[] } | null
+  unanimity: boolean
 }
 
-/** Rodada revelada como aparece no Histórico, com o resultado já calculado. */
-export type RodadaHistorico = Pick<RodadaRevelada, "id" | "itemEmDiscussao" | "baralho" | "reveladaEm" | "votos"> & {
-  resultado: Resultado
+/** A revealed round in history, including the calculated result. */
+export type HistoryRound = Pick<RevealedRound, "id" | "topic" | "deck" | "revealedAt" | "votes"> & {
+  result: Result
 }
 
-export type SnapshotSala = Pick<Sala, "codigo" | "nome" | "baralho" | "itemEmDiscussao" | "rodada" | "ultimaAcaoEm"> & {
-  participantes: readonly ParticipantePublico[]
-  pendentes: readonly string[]
-  avisoRevelacao: boolean
-  resultado: Resultado | null
-  /** Rodadas reveladas, da mais recente para a mais antiga. */
-  historico: readonly RodadaHistorico[]
+export type RoomSnapshot = Pick<Room, "code" | "name" | "deck" | "topic" | "round" | "lastActionAt"> & {
+  participants: readonly PublicParticipant[]
+  pendingVoters: readonly string[]
+  revealWarning: boolean
+  result: Result | null
+  /** Revealed rounds, newest first. */
+  history: readonly HistoryRound[]
 }
 
-function projetarParticipante(p: Participante, verVoto: boolean, agora: number): ParticipantePublico {
+function projectParticipant(p: Participant, showVote: boolean, now: number): PublicParticipant {
   return {
-    aparelhoId: p.aparelhoId,
-    nome: p.nome,
-    papel: p.papel,
-    tenhoDuvida: p.tenhoDuvida,
-    jaVolto: p.jaVolto,
-    desconectado: !p.conectado && agora - p.vistoEm > TOLERANCIA_DESCONEXAO_MS,
-    votou: p.voto !== null,
-    ...(verVoto ? { voto: p.voto } : {}),
+    deviceId: p.deviceId,
+    name: p.name,
+    role: p.role,
+    hasQuestion: p.hasQuestion,
+    away: p.away,
+    disconnected: !p.connected && now - p.seenAt > DISCONNECT_GRACE_MS,
+    voted: p.vote !== null,
+    ...(showVote ? { vote: p.vote } : {}),
   }
 }
 
-function calcularResultado(
-  baralho: Sala["baralho"],
-  votos: readonly { aparelhoId: string; voto: Voto }[],
-): Resultado {
-  const cartas = cartasDoBaralho(baralho)
-  const frequencias = cartas.map((carta) => votos.filter(({ voto }) => voto === carta).length)
-  const cartasVotadas = cartas.filter((_, indice) => frequencias[indice] > 0)
-  const maisVotos = Math.max(...frequencias)
-  const indiceConsenso = frequencias.indexOf(maisVotos)
-  const cartaConsenso = cartas[indiceConsenso]
-  // Empate pela maior frequência deixa a Rodada sem Consenso.
-  const consenso = maisVotos > 0 && indiceConsenso === frequencias.lastIndexOf(maisVotos)
+function calculateResult(
+  deck: Room["deck"],
+  votes: readonly { deviceId: string; vote: Vote }[],
+): Result {
+  const cards = deckCards(deck)
+  const frequencies = cards.map((card) => votes.filter(({ vote }) => vote === card).length)
+  const votedCards = cards.filter((_, index) => frequencies[index] > 0)
+  const mostVotes = Math.max(...frequencies)
+  const consensusIndex = frequencies.indexOf(mostVotes)
+  const consensusCard = cards[consensusIndex]
+  // A tie for the most votes leaves the round without consensus.
+  const consensus = mostVotes > 0 && consensusIndex === frequencies.lastIndexOf(mostVotes)
     ? {
-      voto: cartaConsenso,
-      noConsenso: votos.filter(({ voto }) => voto === cartaConsenso).map(({ aparelhoId }) => aparelhoId),
-      // Fora da curva começa a duas posições de distância no Baralho.
-      foraDaCurva: votos.filter(({ voto }) => Math.abs(cartas.indexOf(voto) - indiceConsenso) >= 2)
-        .map(({ aparelhoId }) => aparelhoId),
+      vote: consensusCard,
+      inConsensus: votes.filter(({ vote }) => vote === consensusCard).map(({ deviceId }) => deviceId),
+      // Outliers are at least two positions away in the deck.
+      outliers: votes.filter(({ vote }) => Math.abs(cards.indexOf(vote) - consensusIndex) >= 2)
+        .map(({ deviceId }) => deviceId),
     }
     : null
-  const quantidade = votos.length
+  const count = votes.length
   return {
-    consenso,
-    metricas: {
-      media: quantidade ? votos.reduce((total, { voto }) => total + voto, 0) / quantidade : null,
-      minimo: cartasVotadas[0] ?? null,
-      maximo: cartasVotadas.at(-1) ?? null,
-      quantidade,
+    consensus,
+    metrics: {
+      average: count ? votes.reduce((total, { vote }) => total + vote, 0) / count : null,
+      minimum: votedCards[0] ?? null,
+      maximum: votedCards.at(-1) ?? null,
+      count,
     },
-    unanimidade: quantidade >= 2 && maisVotos === quantidade,
+    unanimity: count >= 2 && mostVotes === count,
   }
 }
 
-function votosDaSala(sala: Sala) {
-  return sala.participantes.flatMap(({ aparelhoId, voto }) => voto === null ? [] : [{ aparelhoId, voto }])
+function roomVotes(room: Room) {
+  return room.participants.flatMap(({ deviceId, vote }) => vote === null ? [] : [{ deviceId, vote }])
 }
 
-/** Única projeção para clientes. Passe null quando o aparelho não tiver identidade. */
-export function projetarSala(sala: Sala, aparelhoId: string | null, agora: number): SnapshotSala {
-  const participantes = sala.participantes.map((p) =>
-    projetarParticipante(p, sala.rodada.revelada || p.aparelhoId === aparelhoId, agora),
+/** Project the room for clients. Pass null for an unidentified device. */
+export function projectRoom(room: Room, deviceId: string | null, now: number): RoomSnapshot {
+  const participants = room.participants.map((p) =>
+    projectParticipant(p, room.round.revealed || p.deviceId === deviceId, now),
   )
-  const pendentes = participantes
-    .filter((p) => p.papel === "Votante" && (!p.votou || p.tenhoDuvida) && !p.jaVolto && !p.desconectado)
-    .map((p) => p.aparelhoId)
+  const pendingVoters = participants
+    .filter((p) => p.role === "Voter" && (!p.voted || p.hasQuestion) && !p.away && !p.disconnected)
+    .map((p) => p.deviceId)
   return {
-    codigo: sala.codigo,
-    nome: sala.nome,
-    baralho: sala.baralho,
-    itemEmDiscussao: sala.itemEmDiscussao,
-    rodada: sala.rodada,
-    ultimaAcaoEm: sala.ultimaAcaoEm,
-    participantes,
-    pendentes,
-    avisoRevelacao: pendentes.length > 0,
-    resultado: sala.rodada.revelada ? calcularResultado(sala.baralho, votosDaSala(sala)) : null,
-    historico: [...sala.historico].reverse().map((rodada) => ({
-      ...rodada, resultado: calcularResultado(rodada.baralho, rodada.votos),
+    code: room.code,
+    name: room.name,
+    deck: room.deck,
+    topic: room.topic,
+    round: room.round,
+    lastActionAt: room.lastActionAt,
+    participants,
+    pendingVoters,
+    revealWarning: pendingVoters.length > 0,
+    result: room.round.revealed ? calculateResult(room.deck, roomVotes(room)) : null,
+    history: [...room.history].reverse().map((round) => ({
+      ...round, result: calculateResult(round.deck, round.votes),
     })),
   }
 }

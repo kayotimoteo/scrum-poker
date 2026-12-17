@@ -1,69 +1,79 @@
 import { useEffect } from "react"
 import { useStore } from "zustand"
-import { createJSONStorage, persist } from "zustand/middleware"
+import { persist } from "zustand/middleware"
 import { createStore } from "zustand/vanilla"
-import type { Baralho } from "../domain/codigo-baralho"
-import type { AcaoSala, DadosSala, Papel } from "../domain/sala"
+import { decodeRoomData, encodeRoomData, type Wire } from "./room-compatibility"
+import type { Deck } from "../domain/deck-code"
+import type { RoomAction, RoomData, Role } from "../domain/room"
 
-export type UltimaSala = Omit<DadosSala, "rodadaId">
-export type Tema = "sistema" | "escuro" | "claro"
-export const CHAVE_PREFS = "scrum-poker:prefs"
-export type AcaoPendente = { codigo: string; acao: AcaoSala }
-type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">
+export type LastRoom = Omit<RoomData, "roundId">
+export type Theme = "system" | "dark" | "light"
+export const PREFS_KEY = "scrum-poker:prefs"
+export type PendingAction = { code: string; action: RoomAction }
+type BrowserStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
-interface Preferencias {
-  aparelhoId: string | null
-  nome: string
-  papel: Papel
-  ultimoNomeSala: string
-  ultimoBaralho: Baralho
-  tema: Tema
-  mudo: boolean
+interface Preferences {
+  deviceId: string | null
+  name: string
+  role: Role
+  lastRoomName: string
+  lastDeck: Deck
+  theme: Theme
+  muted: boolean
   volume: number
-  ultimaSala: UltimaSala | null
-  fila: readonly AcaoPendente[]
+  lastRoom: LastRoom | null
+  queue: readonly PendingAction[]
 }
 
-export function criarPrefs(storage?: Armazenamento) {
-  // O adaptador só consulta localStorage durante a hidratação ou uma gravação.
-  const obterStorage = () => storage ?? (typeof window === "undefined" ? undefined : window.localStorage)
-  return createStore(persist<Preferencias & {
-    inicializar: () => string
-    atualizar: (dados: Partial<Omit<Preferencias, "aparelhoId">>) => void
-  }>((set, get, api) => ({
-    aparelhoId: null,
-    nome: "",
-    papel: "Votante",
-    ultimoNomeSala: "",
-    ultimoBaralho: 13,
-    tema: "sistema",
-    mudo: false,
+type PreferencesStore = Preferences & {
+  initialize: () => string
+  update: (data: Partial<Omit<Preferences, "deviceId">>) => void
+}
+
+export function createPrefs(storage?: BrowserStorage) {
+  // Access localStorage only during hydration or a write.
+  const getStorage = () => storage ?? (typeof window === "undefined" ? undefined : window.localStorage)
+  return createStore(persist<PreferencesStore, [], [], Preferences>((set, get, api) => ({
+    deviceId: null,
+    name: "",
+    role: "Voter",
+    lastRoomName: "",
+    lastDeck: 13,
+    theme: "system",
+    muted: false,
     volume: 0.2,
-    ultimaSala: null,
-    fila: [],
-    inicializar: () => {
+    lastRoom: null,
+    queue: [],
+    initialize: () => {
       if (!api.persist.hasHydrated()) void api.persist.rehydrate()
-      const existente = get().aparelhoId
-      if (existente) return existente
-      const aparelhoId = crypto.randomUUID()
-      set({ aparelhoId })
-      return aparelhoId
+      const existing = get().deviceId
+      if (existing) return existing
+      const deviceId = crypto.randomUUID()
+      set({ deviceId })
+      return deviceId
     },
-    atualizar: (dados) => set(dados),
+    update: (data) => set(data),
   }), {
-    name: CHAVE_PREFS,
+    name: PREFS_KEY,
     skipHydration: true,
-    storage: createJSONStorage(() => ({
-      getItem: (chave) => obterStorage()?.getItem(chave) ?? null,
-      setItem: (chave, valor) => { obterStorage()?.setItem(chave, valor) },
-      removeItem: (chave) => { obterStorage()?.removeItem(chave) },
-    })),
+    storage: {
+      getItem: (key) => {
+        const json = getStorage()?.getItem(key)
+        if (!json) return null
+        const { state, version } = JSON.parse(json) as { state: Wire<Preferences>; version?: number }
+        return { state: decodeRoomData(state), version }
+      },
+      setItem: (key, { state, version }) => {
+        getStorage()?.setItem(key, JSON.stringify({ state: encodeRoomData(state), version }))
+      },
+      removeItem: (key) => { getStorage()?.removeItem(key) },
+    },
   }))
 }
 
-export const prefs = criarPrefs()
+export const prefs = createPrefs()
 
-export function usePrefs<T>(seletor: (estado: ReturnType<typeof prefs.getState>) => T): T {
-  useEffect(() => { prefs.getState().inicializar() }, [])
-  return useStore(prefs, seletor)
+export function usePrefs<T>(selector: (state: ReturnType<typeof prefs.getState>) => T): T {
+  useEffect(() => { prefs.getState().initialize() }, [])
+  return useStore(prefs, selector)
 }

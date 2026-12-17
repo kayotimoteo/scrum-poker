@@ -10,12 +10,12 @@ import { Icon } from "./icon"
 export { RadioGroup } from "@base-ui/react/radio-group"
 
 export function RoleOption({ role, description, icon, disabled }: {
-  role: "Votante" | "Espectador"
+  role: "Voter" | "Spectator"
   description?: string
   icon?: ReactNode
   disabled?: boolean
 }) {
-  const voter = role === "Votante"
+  const voter = role === "Voter"
   return (
     <Radio.Root value={role} disabled={disabled} className={cn(
       "group flex flex-1 cursor-pointer items-start gap-3 rounded-xl border border-input bg-card p-3.5 text-start",
@@ -27,7 +27,7 @@ export function RoleOption({ role, description, icon, disabled }: {
       </span>
       <span className="flex flex-1 flex-col gap-[3px]">
         <span className="text-sm font-semibold">{role}</span>
-        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{description ?? (voter ? "Vota nas estimativas da rodada." : "Acompanha a rodada sem votar.")}</span>
+        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{description ?? (voter ? "Vote on estimates this round." : "Follow the round without voting.")}</span>
       </span>
       <span aria-hidden="true" className="mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] border-input group-data-checked:border-[4.5px] group-data-checked:border-primary group-data-checked:bg-primary-foreground" />
     </Radio.Root>
@@ -75,7 +75,7 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
   const card = cn("relative grid shrink-0 place-items-center rounded-lg border border-input bg-card font-medium tracking-[-0.03em] tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.05)]", voteSizes[size])
   if (preview) return <span className={card}>{value}</span>
   return (
-    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Votar ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
+    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Vote ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
       card, "group cursor-pointer motion-safe:transition-[translate,scale,background-color,border-color,color,box-shadow] motion-safe:duration-160 motion-safe:ease-[cubic-bezier(.23,1,.32,1)] enabled:active:scale-95 motion-reduce:translate-none! motion-reduce:scale-none! enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
       "data-pressed:-translate-y-1.5 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1.5 data-pressed:enabled:hover:border-primary",
       subdued && "opacity-35 enabled:hover:opacity-100 focus-visible:opacity-100", focusVisible,
@@ -87,8 +87,8 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
 }
 
 export function AwayToggle({
-  checked, onCheckedChange, title = "Já volto",
-  description = "Avise o time que você saiu um instante. A rodada não espera por você.", disabled,
+  checked, onCheckedChange, title = "Be right back",
+  description = "Let your team know you've stepped away. The round can continue without you.", disabled,
 }: {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
