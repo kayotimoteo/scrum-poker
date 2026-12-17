@@ -32,9 +32,9 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
 }
 
 const actionTones = {
-  primary: "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,.12)] enabled:hover:brightness-106",
-  secondary: "border-input bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,.04)] enabled:hover:bg-secondary",
-  ghost: "text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground",
+  primary: "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,.12)] not-disabled:not-data-disabled:hover:brightness-106",
+  secondary: "border-input bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,.04)] not-disabled:not-data-disabled:hover:bg-secondary",
+  ghost: "text-muted-foreground not-disabled:not-data-disabled:hover:bg-secondary not-disabled:not-data-disabled:hover:text-foreground",
 }
 
 const actionSizes = {
@@ -58,7 +58,7 @@ export function ActionButton({ tone = "primary", size = "md", label, icon, kbd, 
   return (
     <Button {...props} className={cn(
       "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent leading-none font-medium tracking-[-0.005em] whitespace-nowrap disabled:cursor-default disabled:opacity-35",
-      "transition-[background-color,color,filter,scale] duration-150 ease-out enabled:active:scale-97 motion-reduce:scale-none!",
+      "transition-[background-color,color,filter,scale] duration-150 ease-out not-disabled:not-data-disabled:active:scale-97 motion-reduce:scale-none!",
       actionTones[tone], actionSizes[size], focusVisible, className,
     )}>
       {icon != null && <span className="inline-flex">{icon}</span>}
