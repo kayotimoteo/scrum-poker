@@ -76,7 +76,7 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
   if (preview) return <span className={card}>{value}</span>
   return (
     <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Votar ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
-      card, "group cursor-pointer enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
+      card, "vote-key group cursor-pointer enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
       "data-pressed:-translate-y-1 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1 data-pressed:enabled:hover:border-primary",
       subdued && "opacity-35 enabled:hover:opacity-100 focus-visible:opacity-100", focusVisible,
     )}>

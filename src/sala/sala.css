@@ -285,6 +285,8 @@
 }
 
 .sala-unanimidade {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -292,6 +294,23 @@
   background: var(--accent);
   color: var(--primary);
   font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sala-unanimidade-celebrar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 25%, currentColor 50%, transparent 75%);
+    animation: sala-brilho-unanimidade 480ms cubic-bezier(.23, 1, .32, 1) var(--atraso-unanimidade) both;
+  }
+}
+
+@keyframes sala-brilho-unanimidade {
+  0% { opacity: 0; transform: translateX(-100%); }
+  25% { opacity: .14; }
+  100% { opacity: 0; transform: translateX(100%); }
 }
 
 .sala-baralho {

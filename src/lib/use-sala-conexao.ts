@@ -1,9 +1,11 @@
 import { useEffect } from "react"
 import { useStore } from "zustand"
 import { conectar } from "./conectar-sala"
+import { sonsDoSnapshot } from "./eventos-som"
 import { entrar, enviarAcao, recriarSala, salaExiste } from "./funcoes-sala"
 import { prefs } from "./prefs"
 import { criarRoom } from "./room"
+import { tocarSomDaSala } from "./sons-sala"
 
 export const room = criarRoom(prefs, {
   conectar,
@@ -17,7 +19,19 @@ export function useRoom<T>(seletor: (estado: ReturnType<typeof room.getState>) =
 }
 
 export function useSalaConexao(codigo: string): void {
-  useEffect(() => room.getState().abrir(codigo), [codigo])
+  useEffect(() => {
+    const cancelarSons = room.subscribe((atual, anterior) => {
+      const { snapshot } = atual
+      const { aparelhoId } = prefs.getState()
+      if (!snapshot || snapshot === anterior.snapshot || !aparelhoId || anterior.status === "reconectando") return
+      for (const som of sonsDoSnapshot(anterior.snapshot, snapshot, aparelhoId)) void tocarSomDaSala(som)
+    })
+    const fechar = room.getState().abrir(codigo)
+    return () => {
+      cancelarSons()
+      fechar()
+    }
+  }, [codigo])
 }
 
 /** Consulte no cliente ao montar a tela inicial. */

@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog"
 import { useHotkeys } from "@tanstack/react-hotkeys"
+import { motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ActionButton, AppHeader, ConsensusScale, Icon, InputField, Kbd, MemberRow, Metric, ParticipantTile, RadioGroup, RoleOption, RoomCodeField, SegmentOption, StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress } from "../components"
 import { ThemeButton } from "../components/theme-button"
@@ -8,6 +9,7 @@ import type { Papel } from "../domain/sala"
 import type { SnapshotSala } from "../domain/snapshot"
 import { copiarConvite } from "../lib/entrada"
 import { prefs, usePrefs } from "../lib/prefs"
+import { tocarSomDaSala } from "../lib/sons-sala"
 import { useRoom } from "../lib/use-sala-conexao"
 import { cartasComAtalho, distribuicao, estadoParticipante, iniciais, marcaResultado, resumirSala, type ParticipanteSala } from "./sala-modelo"
 import "./sala.css"
@@ -27,6 +29,31 @@ const atalhos = [
 
 const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 })
 const formatar = (valor: number | null) => valor === null ? "—" : numero.format(valor)
+const easeOut = [0.23, 1, 0.32, 1] as const
+const entrada = { opacity: 1, y: 0 }
+const inicioResultado = { opacity: 0, y: 6 }
+const inicioRodada = { opacity: 0.65, y: 4 }
+const duracaoCarta = 0.2
+const duracaoResultado = 0.18
+
+function useMovimentoRodada(snapshot: SnapshotSala) {
+  const { id, revelada } = snapshot.rodada
+  const [movimento, setMovimento] = useState({
+    id, revelada, nova: false, cartas: new Map<string, number>(), resultado: null as number | null,
+  })
+  if (movimento.id !== id || movimento.revelada !== revelada) {
+    // Fixe a sequência no instante da revelação para que presença e status não alterem os atrasos.
+    const revelar = movimento.id === id && !movimento.revelada && revelada
+    const votantes = revelar ? snapshot.participantes.filter((p) => p.papel === "Votante" && p.votou) : []
+    const cartas = new Map(votantes.map((p, indice) => [p.aparelhoId, Math.min(indice, 7) * 0.035]))
+    setMovimento({
+      id, revelada, cartas,
+      nova: movimento.id !== id && !revelada,
+      resultado: revelar ? (votantes.length ? duracaoCarta + Math.min(votantes.length - 1, 7) * 0.035 : 0) : null,
+    })
+  }
+  return movimento
+}
 
 export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: ParticipanteSala }) {
   const enviar = useRoom((estado) => estado.enviar)
@@ -39,6 +66,9 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
   const [saindo, setSaindo] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
   const { codigo, rodada, resultado, baralho, itemEmDiscussao } = snapshot
+  const reduzirMovimento = useReducedMotion()
+  const movimento = useMovimentoRodada(snapshot)
+  const novaEntrada = movimento.nova && !reduzirMovimento ? inicioRodada : false
   const cartas = cartasComAtalho(baralho)
   const { voto, votantes, espectadores, votaram, ausentes, duvidas } = resumirSala(snapshot, eu, votoOtimista)
   const foraDaCurva = votantes.filter((p) => resultado?.consenso?.foraDaCurva.includes(p.aparelhoId))
@@ -52,7 +82,10 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
   const duvida = () => void enviar({ tipo: "alternarTenhoDuvida" })
   const jaVolto = () => void enviar({ tipo: "alternarJaVolto" })
   const editar = () => setItem(itemEmDiscussao)
-  const votar = (carta: Voto) => void enviar({ tipo: "votar", voto: carta })
+  const votar = (carta: Voto) => {
+    void enviar({ tipo: "votar", voto: carta })
+    void tocarSomDaSala("meu-voto")
+  }
 
   useEffect(() => {
     if (item !== null && campo.current !== document.activeElement) campo.current?.focus()
@@ -116,7 +149,9 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
       <ThemeButton />
       <ActionButton className="sala-desktop" size="sm" tone="secondary" disabled={saindo} label={saindo ? "Saindo…" : "Sair"} icon={<Icon name="sign-out" />} onClick={sair} />
     </>} />
-    <main className="sala-corpo">
+    <motion.main className="sala-corpo"
+      initial={reduzirMovimento ? false : { opacity: 0.6, y: 6 }}
+      animate={entrada} transition={{ duration: 0.2, ease: easeOut }}>
       {status === "reconectando" && <StatusPill tone="reconnecting" />}
       {aviso && <p className="sala-ajuda" role="status">{aviso}</p>}
       <div className="sala-mobile sala-mobile-titulo">
@@ -136,21 +171,27 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
       </div>
       <div className="sala-colunas">
         <div className="sala-principal">
-          {resultado && <ResultadoSala snapshot={snapshot} resultado={resultado} />}
-          <div className={`sala-tiles${rodada.revelada ? "" : " sala-desktop"}`}>
+          {resultado && <ResultadoSala key={rodada.id} snapshot={snapshot} resultado={resultado}
+            atraso={reduzirMovimento ? null : movimento.resultado} />}
+          <motion.div key={rodada.id} className={`sala-tiles${rodada.revelada ? "" : " sala-desktop"}`}
+            initial={novaEntrada} animate={entrada} transition={{ duration: 0.16, ease: easeOut }}>
             {votantes.map((p) => {
               const estado = estadoDe(p)
               const identidade = { name: p.nome, initials: iniciais(p.nome), you: p.aparelhoId === eu.aparelhoId }
               return resultado
                 ? <ParticipantTile key={p.aparelhoId} {...identidade} disconnected={p.desconectado} state="revealed"
-                  value={p.voto ?? null} flag={marcaResultado(resultado.consenso, p.aparelhoId)} />
-                : <ParticipantTile key={p.aparelhoId} {...identidade} state={estado === "spectator" ? "waiting" : estado} />
+                  value={p.voto ?? null} flag={marcaResultado(resultado.consenso, p.aparelhoId)}
+                  revealDelay={reduzirMovimento ? undefined : movimento.cartas.get(p.aparelhoId)} />
+                : <ParticipantTile key={p.aparelhoId} {...identidade} state={estado === "spectator" ? "waiting" : estado}
+                  voteFeedback={identidade.you ? voto : null} />
             })}
-          </div>
+          </motion.div>
           {!rodada.revelada && <div className="sala-mobile sala-aberta-mobile">
-            <div className="sala-painel">{progresso}</div>
+            <motion.div key={rodada.id} className="sala-painel" initial={novaEntrada}
+              animate={entrada} transition={{ duration: 0.16, ease: easeOut }}>{progresso}</motion.div>
             <div className="sala-painel sala-lista">
-              {snapshot.participantes.map((p) => <MemberRow key={p.aparelhoId} name={nomeDe(p)} initials={iniciais(p.nome)} status={estadoDe(p)} />)}
+              {snapshot.participantes.map((p) => <MemberRow key={p.aparelhoId} name={nomeDe(p)} initials={iniciais(p.nome)} status={estadoDe(p)}
+                voteFeedback={p.aparelhoId === eu.aparelhoId ? voto : null} />)}
             </div>
             <div className="sala-mobile-acoes">
               {botaoRevelar}
@@ -243,7 +284,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
           </section>
         </aside>
       </div>
-    </main>
+    </motion.main>
     <Dialog.Root open={painel !== null} onOpenChange={(aberto) => { if (!aberto) setPainel(null) }}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
@@ -284,19 +325,34 @@ function Perfil({ eu, onSalvar }: { eu: ParticipanteSala; onSalvar: (nome: strin
   </form>
 }
 
-function ResultadoSala({ snapshot, resultado }: { snapshot: SnapshotSala; resultado: NonNullable<SnapshotSala["resultado"]> }) {
+function ResultadoSala({ snapshot, resultado, atraso }: {
+  snapshot: SnapshotSala
+  resultado: NonNullable<SnapshotSala["resultado"]>
+  atraso: number | null
+}) {
   const { consenso, metricas, unanimidade } = resultado
   const { frequencias, mediana } = distribuicao(snapshot)
   const amplitude = metricas.minimo === null || metricas.maximo === null ? "—"
     : metricas.minimo === metricas.maximo ? metricas.minimo : `${metricas.minimo}–${metricas.maximo}`
+  const atrasoGrafico = (atraso ?? 0) + 0.04
+  const atrasoUnanimidade = atrasoGrafico + duracaoResultado
   return <section className="sala-painel sala-resultado" aria-label="Resultado da rodada">
-    {unanimidade && <div className="sala-unanimidade" role="status"><Icon name="check" /> Unanimidade · {consenso?.voto} pontos</div>}
-    <div className="sala-metricas">
+    {unanimidade && <motion.div
+      className={`sala-unanimidade${atraso === null ? "" : " sala-unanimidade-celebrar"}`}
+      style={{ "--atraso-unanimidade": `${atrasoUnanimidade}s` } as CSSProperties}
+      initial={atraso === null ? false : { opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.22, delay: atrasoUnanimidade, ease: easeOut }}
+      role="status"><Icon name="check" /> Unanimidade · {consenso?.voto} pontos</motion.div>}
+    <motion.div className="sala-metricas" initial={atraso === null ? false : inicioResultado}
+      animate={entrada} transition={{ duration: duracaoResultado, delay: atraso ?? 0, ease: easeOut }}>
       <Metric label="Mais votado" value={consenso?.voto ?? "—"} caption={consenso ? `${consenso.noConsenso.length} de ${metricas.quantidade} votos` : "Sem consenso"} tone={consenso ? "accent" : "default"} />
       <Metric label="Média" value={formatar(metricas.media)} caption="pontos" />
       <Metric label="Mediana" value={formatar(mediana)} caption="pontos" />
       <Metric label="Amplitude" value={amplitude} caption={metricas.minimo !== metricas.maximo ? "intervalo dos votos" : "pontos"} />
-    </div>
-    <div className="sala-grafico"><ConsensusScale deck={cartasDoBaralho(snapshot.baralho)} counts={frequencias} top={consenso?.voto} /></div>
+    </motion.div>
+    <motion.div className="sala-grafico" initial={atraso === null ? false : inicioResultado}
+      animate={entrada} transition={{ duration: duracaoResultado, delay: atrasoGrafico, ease: easeOut }}>
+      <ConsensusScale deck={cartasDoBaralho(snapshot.baralho)} counts={frequencias} top={consenso?.voto} />
+    </motion.div>
   </section>
 }

@@ -1,7 +1,9 @@
 import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { MotionConfig } from 'motion/react'
+import { useEffect, type ReactNode } from 'react'
 import stylesheet from '../styles.css?url'
 import { iniciarTema, useTemaDocumento } from '../lib/tema'
+import { habilitarSonsDaSala } from '../lib/sons-sala'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -17,6 +19,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   useTemaDocumento()
+  useEffect(habilitarSonsDaSala, [])
   return (
     <html lang="pt-BR" data-theme="tech" suppressHydrationWarning>
       <head>
@@ -24,7 +27,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
         <Scripts />
       </body>
     </html>

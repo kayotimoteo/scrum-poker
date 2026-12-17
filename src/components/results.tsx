@@ -87,7 +87,7 @@ export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "R
       "inline-flex h-8 items-center gap-2.5 rounded-full border bg-foreground/6 px-3.5 font-mono text-[13px]",
       tone === "reconnecting" && "flex w-full rounded-md border-warning/30 bg-warning/10",
     )}>
-      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", pillTones[tone])} />
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", pillTones[tone], (tone === "live" || tone === "reconnecting") && "entry-led")} />
       {label}
     </div>
   )
