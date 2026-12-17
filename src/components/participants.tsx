@@ -1,0 +1,90 @@
+import { cn } from "../lib/utils"
+import { ActionButton } from "./actions"
+import { Icon } from "./icon"
+
+const ledColors = {
+  voted: "bg-success",
+  waiting: "bg-warning",
+  doubt: "bg-primary",
+  away: "border-[1.5px] border-muted-foreground",
+  disconnected: "border-[1.5px] border-muted-foreground",
+  revealed: "bg-input",
+} as const
+
+const tileStatuses = {
+  voted: "votou",
+  waiting: "pensando…",
+  doubt: "tem uma dúvida",
+  away: "já volto",
+  disconnected: "Desconectado",
+  revealed: "",
+}
+
+type Identity = { name: string; initials: string }
+
+type ParticipantTileProps = Identity & {
+  you?: boolean
+  disconnected?: boolean
+} & (
+  | { state: Exclude<keyof typeof ledColors, "revealed">; value?: never; flag?: never }
+  | { state: "revealed"; value: number | null; flag?: "none" | "consensus" | "outlier" }
+)
+
+export function ParticipantTile({ name, initials, you, disconnected, state, value, flag = "none" }: ParticipantTileProps) {
+  const status = disconnected ? "disconnected" : state
+  const subdued = status === "away" || status === "disconnected"
+  const text = status !== "revealed" ? tileStatuses[status] : { none: "", consensus: "no consenso", outlier: "fora da curva" }[flag]
+  const statusColor = { voted: "", waiting: "text-warning", doubt: "text-primary", away: "", disconnected: "", revealed: flag === "consensus" ? "text-primary" : flag === "outlier" ? "text-warning" : "" }[status]
+  return (
+    <div className={cn(
+      "flex min-h-32 flex-col justify-between gap-[18px] rounded-xl border border-input bg-card p-4",
+      subdued && "border-dashed bg-secondary",
+      status === "doubt" && "border-primary/40",
+      flag === "outlier" && "border-warning/50",
+    )}>
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[11px] font-medium", you && "bg-primary text-primary-foreground", subdued && "opacity-60")}>{initials}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", subdued && "opacity-60")}>{name}{you && " (você)"}</span>
+        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", ledColors[status])} />
+      </div>
+      <div className="flex items-end justify-between gap-2.5">
+        {state === "revealed" ? (
+          <span className={cn("text-[34px] leading-[.9] font-medium tracking-[-0.04em] tabular-nums", flag === "consensus" && "text-primary")}>{value ?? "—"}</span>
+        ) : status === "voted" || status === "waiting" ? (
+          <span aria-hidden="true" className={cn("h-9 w-[26px] rounded-[5px] border border-primary/35 bg-accent", status === "waiting" && "border-[1.5px] border-dashed border-input bg-transparent")} />
+        ) : (
+          <Icon name={status === "doubt" ? "question" : status === "away" ? "coffee" : "wifi-slash"} className={cn("text-2xl", status === "doubt" ? "text-primary" : "text-muted-foreground opacity-55")} />
+        )}
+        {text && <span className={cn("text-end font-mono text-[11px] text-muted-foreground", statusColor)}>{text}</span>}
+      </div>
+    </div>
+  )
+}
+
+const memberStatuses = {
+  voted: { text: "votou", mark: "size-[7px] bg-success" },
+  waiting: { text: "pensando", mark: "size-[7px] bg-warning" },
+  doubt: { text: "tem dúvida", icon: "question" },
+  away: { text: "já volto", icon: "coffee" },
+  disconnected: { text: "Desconectado", icon: "wifi-slash" },
+  spectator: { text: "Espectador", mark: "size-[5px] border-[1.5px] border-muted-foreground" },
+} as const
+
+export function MemberRow({ name, initials, status, onRemove }: Identity & {
+  status: keyof typeof memberStatuses
+  onRemove?: () => void
+}) {
+  const details = memberStatuses[status]
+  const subdued = (status === "away" || status === "disconnected") && "opacity-55"
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 border-b py-2.5">
+      <span aria-hidden="true" className={cn("grid size-[30px] shrink-0 place-items-center rounded-full bg-secondary font-mono text-[10.5px] font-medium", status === "spectator" && "border border-dashed border-input bg-transparent", subdued)}>{initials}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-[13.5px] font-medium", subdued)}>{name}</span>
+      <span className={cn("inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground", status === "doubt" && "text-primary")}>
+        {"icon" in details ? <Icon name={details.icon} className="text-xs" /> : <span aria-hidden="true" className={cn("rounded-full", details.mark)} />}
+        {details.text}
+      </span>
+      {onRemove && <ActionButton tone="ghost" size="sm" label="Remover da sala" aria-label={`Remover ${name} da sala`} onClick={onRemove} />}
+    </div>
+  )
+}

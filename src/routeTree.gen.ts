@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DevComponentesRouteImport } from './routes/dev.componentes'
 import { Route as SCodigoRouteImport } from './routes/s.$codigo'
 import { Route as ApiSalasCodigoEventosRouteImport } from './routes/api.salas.$codigo.eventos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevComponentesRoute = DevComponentesRouteImport.update({
+  id: '/dev/componentes',
+  path: '/dev/componentes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SCodigoRoute = SCodigoRouteImport.update({
@@ -31,30 +37,40 @@ const ApiSalasCodigoEventosRoute = ApiSalasCodigoEventosRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dev/componentes': typeof DevComponentesRoute
   '/s/$codigo': typeof SCodigoRoute
   '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dev/componentes': typeof DevComponentesRoute
   '/s/$codigo': typeof SCodigoRoute
   '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dev/componentes': typeof DevComponentesRoute
   '/s/$codigo': typeof SCodigoRoute
   '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
+  fullPaths:
+    '/' | '/dev/componentes' | '/s/$codigo' | '/api/salas/$codigo/eventos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
-  id: '__root__' | '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
+  to: '/' | '/dev/componentes' | '/s/$codigo' | '/api/salas/$codigo/eventos'
+  id:
+    | '__root__'
+    | '/'
+    | '/dev/componentes'
+    | '/s/$codigo'
+    | '/api/salas/$codigo/eventos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DevComponentesRoute: typeof DevComponentesRoute
   SCodigoRoute: typeof SCodigoRoute
   ApiSalasCodigoEventosRoute: typeof ApiSalasCodigoEventosRoute
 }
@@ -66,6 +82,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/componentes': {
+      id: '/dev/componentes'
+      path: '/dev/componentes'
+      fullPath: '/dev/componentes'
+      preLoaderRoute: typeof DevComponentesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$codigo': {
@@ -87,6 +110,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DevComponentesRoute: DevComponentesRoute,
   SCodigoRoute: SCodigoRoute,
   ApiSalasCodigoEventosRoute: ApiSalasCodigoEventosRoute,
 }
