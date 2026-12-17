@@ -54,7 +54,7 @@ type TopicFieldProps = {
 
 export function TopicField({ label = "Item em discussão", value, meta, ...props }: TopicFieldProps) {
   const id = useId()
-  const valueStyle = "block w-full truncate text-[17px] font-medium tracking-[-0.01em]"
+  const valueStyle = "block w-full truncate text-[17px] leading-[22px] font-medium tracking-[-0.01em]"
   const { mode } = props
   return (
     <div className={cn(

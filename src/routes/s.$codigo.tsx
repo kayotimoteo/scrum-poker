@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { ActionButton, AppHeader, Icon, InputField, MemberRow, RadioGroup, RoleOption, RoomCodeField, StatusPill } from "../components"
 import { ThemeButton } from "../components/theme-button"
 import { normalizarCodigoSala } from "../domain/codigo-baralho"
@@ -8,6 +8,7 @@ import { copiarConvite } from "../lib/entrada"
 import { consultarConvite } from "../lib/funcoes-sala"
 import { usePrefs } from "../lib/prefs"
 import { useRoom, useSalaConexao } from "../lib/use-sala-conexao"
+import { SalaAtiva } from "../sala/sala-ativa"
 
 export const Route = createFileRoute("/s/$codigo")({
   loader: ({ params }) => {
@@ -26,13 +27,8 @@ function Sala() {
   const { codigo } = Route.useParams()
   const convite = Route.useLoaderData()
   const valido = normalizarCodigoSala(codigo)
-  return (
-    <div className="entry-invite">
-      <AppHeader homeHref="/" actions={<ThemeButton />} />
-      {valido ? <ConexaoSala key={valido} codigo={valido} convite={convite} /> :
-        <ErroSala mensagem="O código da sala deve ter 6 caracteres válidos. Confira o link e tente novamente." />}
-    </div>
-  )
+  return valido ? <ConexaoSala key={valido} codigo={valido} convite={convite} /> :
+    <EntradaSala><ErroSala mensagem="O código da sala deve ter 6 caracteres válidos. Confira o link e tente novamente." /></EntradaSala>
 }
 
 function ConexaoSala({ codigo, convite }: { codigo: string; convite: Convite | null }) {
@@ -40,27 +36,28 @@ function ConexaoSala({ codigo, convite }: { codigo: string; convite: Convite | n
   const { entrada, salaPerdida, status, snapshot, entrarComo } = useRoom((estado) => estado)
   const aparelhoId = usePrefs((estado) => estado.aparelhoId)
   if (salaPerdida || (entrada === "formulario" && !convite)) {
-    return <ErroSala mensagem="A sala não existe ou expirou. Confira o código ou crie uma nova sala." />
+    return <EntradaSala><ErroSala mensagem="A sala não existe ou expirou. Confira o código ou crie uma nova sala." /></EntradaSala>
   }
   if (entrada === "formulario" && convite) {
-    return <FormularioConvite codigo={codigo} inicial={convite} entrarComo={entrarComo} />
+    return <EntradaSala><FormularioConvite codigo={codigo} inicial={convite} entrarComo={entrarComo} /></EntradaSala>
   }
   const participante = snapshot?.participantes.find((p) => p.aparelhoId === aparelhoId)
+  if (snapshot?.codigo === codigo && participante) {
+    return <SalaAtiva snapshot={snapshot} eu={participante} />
+  }
+  if (snapshot?.codigo === codigo && status === "conectado") {
+    return <EntradaSala><ErroSala mensagem="Você saiu da sala." /></EntradaSala>
+  }
   return (
-    <main className="entry-create">
+    <EntradaSala><main className="entry-create">
       {status === "reconectando" && <StatusPill tone="reconnecting" />}
-      {status === "conectado" && snapshot?.codigo === codigo && participante ? (
-        <>
-          <h1>{snapshot.nome}</h1>
-          <p className="entry-help mt-2">Sala {codigo} · {participante.nome} · {participante.papel}</p>
-          <p className="mt-5 text-sm">Baralho de 1 a {snapshot.baralho} · {snapshot.participantes.length} na sala · {snapshot.rodada.revelada ? "Cartas reveladas" : "Rodada em andamento"}</p>
-          <ul className="mt-4 list-inside list-disc text-sm">
-            {snapshot.participantes.map((p) => <li key={p.aparelhoId}>{p.nome} · {p.papel}</li>)}
-          </ul>
-        </>
-      ) : status !== "reconectando" && <p role="status">Conectando à sala…</p>}
-    </main>
+      {status !== "reconectando" && <p role="status">Conectando à sala…</p>}
+    </main></EntradaSala>
   )
+}
+
+function EntradaSala({ children }: { children: ReactNode }) {
+  return <div className="entry-invite"><AppHeader homeHref="/" actions={<ThemeButton />} />{children}</div>
 }
 
 function ErroSala({ mensagem }: { mensagem: string }) {

@@ -74,7 +74,7 @@ export function projetarSala(sala: Sala, aparelhoId: string | null, agora: numbe
     projetarParticipante(p, sala.rodada.revelada || p.aparelhoId === aparelhoId, agora),
   )
   const pendentes = participantes
-    .filter((p) => p.papel === "Votante" && !p.votou && !p.jaVolto && !p.desconectado)
+    .filter((p) => p.papel === "Votante" && (!p.votou || p.tenhoDuvida) && !p.jaVolto && !p.desconectado)
     .map((p) => p.aparelhoId)
   return {
     codigo: sala.codigo,

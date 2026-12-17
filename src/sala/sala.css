@@ -1,0 +1,414 @@
+.sala {
+  min-height: 100dvh;
+}
+
+.sala .sala-mobile {
+  display: none;
+}
+
+.sala-header-centro,
+.sala-papel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sala-header-centro h1 {
+  margin-left: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--input);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sala-header-centro [role],
+.sala-header-centro > div {
+  flex-shrink: 0;
+}
+
+.sala-papel {
+  margin-right: 8px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.sala-corpo {
+  display: grid;
+  gap: 16px;
+  padding: 24px 28px 32px;
+}
+
+.sala-item {
+  position: relative;
+}
+
+.sala-item > div {
+  padding-right: 94px;
+}
+
+.sala-item.sala-editando > div {
+  padding-right: 16px;
+}
+
+.sala-item > button {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.sala-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 16px;
+}
+
+.sala-principal,
+.sala-lateral {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.sala-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sala-painel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 20px;
+}
+
+.sala-legenda {
+  margin-bottom: 12px;
+  color: var(--muted-foreground);
+  font: 11px/1.45 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sala-ajuda {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.sala-ajuda.text-warning {
+  color: var(--warning);
+}
+
+.sala-voto {
+  margin-top: 12px;
+  padding: 24px 28px 28px;
+}
+
+.sala-voto-topo,
+.sala-voto-base {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sala-voto-topo .sala-legenda {
+  margin-bottom: 4px;
+}
+
+.sala-voto-titulo {
+  margin-bottom: 4px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.sala-voto-titulo span,
+.sala-voto-revelado strong {
+  color: var(--primary);
+}
+
+.sala-estados {
+  display: flex;
+  gap: 8px;
+}
+
+.sala-estados-ajuda {
+  margin-top: 7px;
+  text-align: right;
+}
+
+.sala-voto-base {
+  align-items: end;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+
+.sala-cartas {
+  display: grid;
+  grid-template-columns: repeat(var(--cartas), minmax(0, 1fr));
+  width: min(100%, calc(var(--cartas) * 114px - 10px));
+  gap: 10px;
+}
+
+.sala-cartas button {
+  width: 100%;
+}
+
+.sala-teclas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.sala-progresso {
+  display: grid;
+  gap: 12px;
+}
+
+.sala-progresso .sala-legenda {
+  margin-bottom: 4px;
+}
+
+.sala-progresso-detalhes {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sala-progresso-detalhes > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.sala-progresso-detalhes span {
+  flex: 1;
+  color: var(--foreground);
+}
+
+.sala-progresso-detalhes small {
+  font: 11px var(--font-mono);
+  text-align: right;
+}
+
+.sala-lista > div:last-of-type {
+  border-bottom: 0;
+}
+
+.sala-convite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--background);
+  padding: 3px 6px 3px 12px;
+}
+
+.sala-convite > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font: 12px var(--font-mono);
+}
+
+.sala-proximo {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border-color: var(--input);
+}
+
+.sala-proximo .sala-legenda {
+  margin-bottom: 0;
+}
+
+.sala-proximo-titulo {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+
+.sala-voto-revelado {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+.sala-voto-revelado strong {
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+.sala-resultado {
+  overflow: hidden;
+  padding: 0;
+}
+
+.sala-metricas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+
+.sala-metricas > div {
+  padding: 20px 24px;
+}
+
+.sala-metricas > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.sala-grafico {
+  padding: 40px 56px 30px;
+}
+
+.sala-unanimidade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.sala-baralho {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--secondary);
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  padding: 4px;
+  margin-bottom: 8px;
+}
+
+.sala-baralho > button {
+  padding-inline: 0;
+}
+
+.sala-opcoes-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sala-dialog {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 16px;
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 24px;
+  color: var(--foreground);
+}
+
+.sala-dialog h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.sala-dialog > button:last-child {
+  justify-self: end;
+}
+
+.sala-atalhos > div {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .sala-colunas { grid-template-columns: minmax(0, 1fr) 290px; }
+  .sala-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sala-voto-topo { flex-wrap: wrap; }
+  .sala-voto-topo .sala-estados-ajuda { text-align: left; }
+  .sala-cartas button { height: 88px; font-size: 26px; }
+  .sala-metricas > div { padding-inline: 12px; }
+}
+
+@media (max-width: 760px) {
+  .sala .sala-desktop,
+  .sala-header-centro,
+  .sala-corpo:has(.sala-aberta-mobile) .sala-item:not(.sala-editando) {
+    display: none;
+  }
+
+  .sala .sala-mobile { display: revert; }
+  .sala button.sala-mobile { display: inline-flex; }
+  .sala .app-header { height: 56px; padding-inline: 16px; }
+  .sala .app-header button[aria-label="Alternar tema"] { border-color: var(--input); background: var(--card); }
+  .sala-corpo { gap: 14px; padding: 18px 16px 24px; }
+  .sala-corpo:has(.sala-voto) { padding-bottom: 180px; }
+  .sala .sala-mobile-titulo { display: grid; gap: 6px; }
+  .sala-mobile-titulo > span { font: 11px var(--font-mono); color: var(--muted-foreground); }
+  .sala-mobile-titulo > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sala-mobile-titulo h1 { font-size: 22px; font-weight: 500; letter-spacing: -.03em; line-height: 1.2; }
+  .sala-mobile-titulo > div > div { flex-shrink: 0; }
+  .sala-colunas { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sala-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sala .sala-aberta-mobile { display: grid; gap: 14px; }
+  .sala-aberta-mobile .sala-painel { padding: 14px 16px 16px; }
+  .sala-aberta-mobile .sala-lista { padding-block: 4px; }
+  .sala-mobile-acoes { display: flex; gap: 8px; }
+  .sala-voto {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 16px 16px calc(26px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--input);
+    border-radius: 0;
+    box-shadow: 0 -6px 28px rgb(15 23 42 / .05);
+  }
+  .sala-voto-topo { align-items: center; gap: 6px; }
+  .sala-voto-topo .sala-ajuda { font-size: 12px; line-height: 1.3; }
+  .sala-estados { gap: 6px; }
+  .sala-estados button { padding-inline: 8px; gap: 5px; font-size: 12px; }
+  .sala-estados kbd { display: none; }
+  .sala-voto-base { margin-top: 16px; }
+  .sala-cartas { width: 100%; gap: 4px; justify-items: center; }
+  .sala-cartas button { max-width: 50px; height: 62px; font-size: clamp(16px, 5.6vw, 22px); }
+  .sala-cartas button > span:first-child { top: 5px; left: 6px; font-size: 9px; }
+  .sala-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sala-metricas > div { padding: 14px 16px; }
+  .sala-metricas > div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .sala-metricas > div:nth-child(3) { border-left: 0; }
+  .sala-grafico { padding: 16px 6px; }
+}

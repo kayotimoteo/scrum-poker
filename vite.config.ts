@@ -6,5 +6,6 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  optimizeDeps: { include: ['@base-ui/react/dialog', '@tanstack/react-hotkeys'] },
   plugins: [tailwindcss(), tanstackStart(), nitro({ preset: 'bun' }), react()],
 })

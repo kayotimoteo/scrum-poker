@@ -81,7 +81,7 @@ type StatusToggleProps = {
   kind?: keyof typeof toggleKinds
   pressed: boolean
   onPressedChange: (pressed: boolean) => void
-  label?: string
+  label?: ReactNode
   kbd?: string
   disabled?: boolean
 }
@@ -90,7 +90,7 @@ export function StatusToggle({ kind = "doubt", pressed, onPressedChange, label, 
   const defaults = toggleKinds[kind]
   const shortcut = kbd ?? defaults.kbd
   return (
-    <Toggle pressed={pressed} onPressedChange={onPressedChange} disabled={disabled} className={cn(
+    <Toggle pressed={pressed} onPressedChange={onPressedChange} disabled={disabled} aria-label={typeof label === "string" ? label : defaults.label} className={cn(
       "inline-flex h-[34px] cursor-pointer items-center gap-2 rounded-full border border-input bg-card ps-3 pe-2 text-[13px] font-medium whitespace-nowrap enabled:hover:bg-secondary disabled:cursor-default disabled:opacity-35",
       "data-pressed:border-primary/45 data-pressed:bg-accent data-pressed:text-primary data-pressed:enabled:hover:bg-accent",
       focusVisible,

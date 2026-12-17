@@ -171,6 +171,7 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
     async function ingressar(atual: Sessao, rodadaId: string) {
       atual.entrando = true
       const versao = atual.versao
+      const snapshotInicial = get().snapshot
       try {
         const resposta = await pedirEntrada(atual, rodadaId)
         if (sessao !== atual || atual.versao !== versao) return
@@ -181,6 +182,8 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
         }
         atual.entrou = true
         if (atual.online) {
+          // O retorno da entrada pode chegar antes da publicação por SSE.
+          if (get().snapshot === snapshotInicial) set({ snapshot: resposta.snapshot })
           guardarSala(atual)
           set({ status: "conectado" })
           void atualizarFila()

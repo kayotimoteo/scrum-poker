@@ -159,10 +159,10 @@ test("Pendentes incluem quem tem dúvida e respeitam Já volto e os 10 s de desc
   expect(depois.participantes[2].desconectado).toBe(true)
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
   const comDuvida = projetarSala(sala, null, desconexao + 10_001)
-  expect(comDuvida.pendentes).toEqual([])
+  expect(comDuvida.pendentes).toEqual(["a"])
   expect(comDuvida.avisoRevelacao).toBe(true)
   sala = registrarConexao(sala, "c", true, desconexao + 10_002)
-  expect(projetarSala(sala, null, desconexao + 10_002).pendentes).toEqual(["c"])
+  expect(projetarSala(sala, null, desconexao + 10_002).pendentes).toEqual(["a", "c"])
 })
 
 test("reconexão conserva voto e perfil e presença não renova a expiração", () => {

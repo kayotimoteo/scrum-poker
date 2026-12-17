@@ -62,6 +62,18 @@ async function processarEventos() {
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
 }
 
+test("mostra a própria participação quando a resposta de entrada chega antes do SSE", async () => {
+  const { room, receber, aparelhoId, prefs } = preparar()
+  const fechar = room.getState().abrir(codigo)
+  receber()
+  expect(room.getState().snapshot?.participantes).toEqual([])
+  await processarEventos()
+  expect(room.getState().status).toBe("conectado")
+  expect(room.getState().snapshot?.participantes[0]?.aparelhoId).toBe(aparelhoId)
+  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
+  fechar()
+})
+
 test("o próprio Voto aparece imediatamente e o próximo snapshot reconcilia a sobreposição", async () => {
   const { room, receber } = preparar()
   room.getState().abrir(codigo)
