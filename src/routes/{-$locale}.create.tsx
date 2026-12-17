@@ -1,16 +1,19 @@
+import { parseLocaleParams } from "../i18n/locale"
+import * as m from "../paraglide/messages.js"
+import { useTranslate } from "../i18n/messages"
 import { useForm, useStore } from "@tanstack/react-form"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { ActionButton, AppHeader, notify, FieldError, Icon, InputField, entryWidth, fieldPair, RadioGroup, SegmentOption, helperText, entryTitle, VoteKey } from "../components"
 import { cn } from "../lib/utils"
-import { ThemeButton } from "../components/theme-button"
+import { HeaderControls } from "../components/header-controls"
 import { DECKS, deckCards } from "../domain/deck-code"
 import { preencherCriacao, tryCopyInvite } from "../lib/join"
 import { fieldError, focusFirstError, requiredText } from "../lib/form"
 import { createRoom } from "../lib/room-functions"
 import { prefs } from "../lib/prefs"
 
-export const Route = createFileRoute("/create")({ component: CreateRoom })
+export const Route = createFileRoute("/{-$locale}/create")({ params: { parse: parseLocaleParams }, component: CreateRoom })
 
 
 /**
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/create")({ component: CreateRoom })
  * to avoid briefly showing different defaults.
  */
 function CreateRoom() {
+  const t = useTranslate()
   const [initial, setInitial] = useState<ReturnType<typeof preencherCriacao> | null>(null)
   useEffect(() => {
     prefs.getState().initialize()
@@ -26,10 +30,10 @@ function CreateRoom() {
 
   return (
     <>
-      <AppHeader homeHref="/" actions={<ThemeButton />} />
+      <AppHeader homeHref="/" actions={<HeaderControls />} />
       <main className={entryWidth}>
-        <h1 className={entryTitle}>New room</h1>
-        <p className={cn(helperText, "mt-2 text-[15px] leading-normal")}>Name your room, choose a deck, and share the link with your team.</p>
+        <h1 className={entryTitle}>{t(m.new_room)}</h1>
+        <p className={cn(helperText, "mt-2 text-[15px] leading-normal")}>{t(m.create_intro)}</p>
         {initial ? <CreateRoomForm initial={initial} /> : <CreateRoomSkeleton />}
       </main>
     </>
@@ -38,9 +42,10 @@ function CreateRoom() {
 
 /** Match the form's dimensions to avoid a layout shift. */
 function CreateRoomSkeleton() {
+  const t = useTranslate()
   const block = "rounded-md bg-muted motion-safe:animate-skeleton"
   return (
-    <div role="status" aria-label="Loading your preferences" className="animate-[fade-in_200ms_ease_150ms_both]">
+    <div role="status" aria-label={t(m.loading_prefs)} className="animate-[fade-in_200ms_ease_150ms_both]">
       <div className={cn(fieldPair, "mt-9 gap-4")}>
         {[0, 1].map((i) => <div key={i} className="flex flex-col gap-2">
           <div className={`${block} h-5 w-24`} />
@@ -67,13 +72,15 @@ function CreateRoomSkeleton() {
 }
 
 function CreateRoomForm({ initial }: { initial: ReturnType<typeof preencherCriacao> }) {
+  const t = useTranslate()
   const navigate = Route.useNavigate()
-  const [errorMessage, setErrorMessage] = useState("")
+  const { locale } = Route.useParams()
+  const [createFailed, setCreateFailed] = useState(false)
   const form = useForm({
     defaultValues: initial,
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      setErrorMessage("")
+      setCreateFailed(false)
       const roomName = value.roomName.trim()
       const name = value.name.trim()
       const { deck, role } = value
@@ -83,11 +90,11 @@ function CreateRoomForm({ initial }: { initial: ReturnType<typeof preencherCriac
         prefs.getState().update({ name, role, lastRoomName: roomName, lastDeck: deck,
           lastRoom: { code, name: roomName, deck, topic: "" } })
         const copiedLink = await tryCopyInvite(code)
-        await navigate({ to: "/s/$code", params: { code } })
-        if (copiedLink) notify("success", "Room created and link copied", "Paste it in your team's chat.")
-        else notify("error", "Room created. Link could not be copied.", "Use Copy link at the top of the room.")
+        await navigate({ to: "/{-$locale}/s/$code", params: { locale, code } })
+        if (copiedLink) notify("success", t(m.created_copied), t(m.paste_link))
+        else notify("error", t(m.created_copy_failed), t(m.copy_from_header))
       } catch {
-        setErrorMessage("Couldn't create the room. Try again.")
+        setCreateFailed(true)
       }
     },
   })
@@ -102,55 +109,55 @@ function CreateRoomForm({ initial }: { initial: ReturnType<typeof preencherCriac
           void form.handleSubmit()
         }}>
           <div className={cn(fieldPair, "mt-9 gap-4")}>
-            <form.Field name="roomName" validators={{ onChange: requiredText("Enter a room name.") }}>
-              {(field) => <InputField id="new-room-name" label="Room name" required value={field.state.value} disabled={submitting}
-                error={fieldError(field.state.meta, triedSubmit)} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
+            <form.Field name="roomName" validators={{ onChange: requiredText }}>
+              {(field) => <InputField id="new-room-name" label={t(m.room_name)} required value={field.state.value} disabled={submitting}
+                error={fieldError(field.state.meta, triedSubmit, t(m.require_room_name))} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
             </form.Field>
-            <form.Field name="name" validators={{ onChange: requiredText("Enter the name your team will see.") }}>
-              {(field) => <InputField label="Your name" autoComplete="nickname" required value={field.state.value} disabled={submitting}
-                error={fieldError(field.state.meta, triedSubmit)} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
+            <form.Field name="name" validators={{ onChange: requiredText }}>
+              {(field) => <InputField label={t(m.your_name)} autoComplete="nickname" required value={field.state.value} disabled={submitting}
+                error={fieldError(field.state.meta, triedSubmit, t(m.require_display_name))} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
             </form.Field>
           </div>
           <form.Field name="deck">
             {(field) => (
               <section aria-labelledby="deck-label" className="mt-10 flex flex-col gap-3.5">
                 <div className="flex items-baseline justify-between text-sm">
-                  <span id="deck-label" className="font-medium">Deck</span>
-                  <span className="text-muted-foreground"><b className="font-medium text-primary">1 to {field.state.value}</b> · {deckCards(field.state.value).length} cards</span>
+                  <span id="deck-label" className="font-medium">{t(m.deck)}</span>
+                  <span className="text-muted-foreground"><b className="font-medium text-primary">{t(m.deck_to, { card: field.state.value })}</b> · {t(m.card_count, { count: deckCards(field.state.value).length })}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {deckCards(8).filter((card) => card < 8).map((card) => (
                     <VoteKey key={card} value={card} shortcut="" size="md" preview />
                   ))}
                   {DECKS.map((card) => <VoteKey key={card} value={card} shortcut="" size="md"
-                    label={`Deck from 1 to ${card}`} selected={field.state.value === card} subdued={card > field.state.value}
+                    label={t(m.deck_choice, { card })} selected={field.state.value === card} subdued={card > field.state.value}
                     disabled={submitting}
                     onSelectedChange={() => field.handleChange(card)} />)}
                 </div>
-                <p className={helperText}>Choose the highest card your team can use. Many teams stop at 13 and split larger items.</p>
+                <p className={helperText}>{t(m.deck_help)}</p>
               </section>
             )}
           </form.Field>
           <div className="mt-9 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
-              <span id="create-role" className="text-sm font-medium">Your role</span>
-              <span className={helperText}>Spectators follow the round without voting.</span>
+              <span id="create-role" className="text-sm font-medium">{t(m.your_role)}</span>
+              <span className={helperText}>{t(m.spectator_help)}</span>
             </div>
             <form.Field name="role">
               {(field) => (
                 <RadioGroup aria-labelledby="create-role" disabled={submitting} value={field.state.value}
                   onValueChange={field.handleChange} className="inline-flex gap-0.5 rounded-md border bg-secondary p-[3px]">
-                  <SegmentOption value="Voter" label="Voter" compact />
-                  <SegmentOption value="Spectator" label="Spectator" compact />
+                  <SegmentOption value="Voter" label={t(m.voter)} compact />
+                  <SegmentOption value="Spectator" label={t(m.spectator)} compact />
                 </RadioGroup>
               )}
             </form.Field>
           </div>
           <footer className="mt-9 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
-            <span className={helperText}>You can change the deck between rounds.</span>
-            <ActionButton size="lg" type="submit" label={submitting ? "Creating room…" : "Create room and copy link"} icon={<Icon name="plus" />} kbd="↵" disabled={submitting} />
+            <span className={helperText}>{t(m.change_deck_help)}</span>
+            <ActionButton size="lg" type="submit" label={submitting ? t(m.creating) : t(m.create_and_copy)} icon={<Icon name="plus" />} kbd="↵" disabled={submitting} />
           </footer>
-          {errorMessage && <FieldError className="mt-4 justify-end">{errorMessage}</FieldError>}
+          {createFailed && <FieldError className="mt-4 justify-end">{t(m.create_failed)}</FieldError>}
         </form>
   )
 }

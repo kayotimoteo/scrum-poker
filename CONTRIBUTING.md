@@ -30,8 +30,13 @@ bun run typecheck
 
 If the Worker types are missing or you changed `cloudflare.config.ts`, run `bun run cf-typegen` before type checking. For changes to the room flow, use `bun dev` and open the room in separate browser profiles or devices so you can verify it as different participants.
 
-## Update documentation and translations
+## Update documentation
 
 - Use the [project glossary](GLOSSARY.md) for terms such as room, voter, spectator, and round. Update it when those terms or their meanings change.
 - Architecture decision records live in `docs/adr/`. Document significant architecture decisions there, including the alternatives considered and the consequences. The [project documentation](docs/) also has the product notes and animation briefs.
-- Add or update every user-facing string in both English and Brazilian Portuguese (`pt-BR)). Check both languages in the UI, especially where longer labels or error messages could wrap.
+
+## Translations
+
+Add each user-facing message to `messages/en.json` and `messages/pt-BR.json` with the same key and named placeholders. Import the generated message from `src/paraglide/messages.js` and pass it to `useTranslate()` in React components. Run `bun run translations:compile` to refresh generated messages outside Vite.
+
+For another locale, add its BCP 47 tag to `project.inlang/settings.json` and the locale resolver in `src/i18n/locale.ts`, then add a complete dictionary and a switcher option. Check the rendered layout, validation, and metadata in each locale. The development component gallery uses English.

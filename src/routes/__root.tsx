@@ -1,25 +1,43 @@
-import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Link, Scripts, useLocation } from '@tanstack/react-router'
 import { createIsomorphicFn } from '@tanstack/react-start'
-import { getRequestUrl } from '@tanstack/react-start/server'
+import { getRequestHeader, getRequestUrl, setResponseHeader } from '@tanstack/react-start/server'
 import { MotionConfig } from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
 import stylesheet from '../styles.css?url'
 import { Notifications } from '../components/toast'
 import { initializeTheme, useDocumentTheme } from '../lib/theme'
 import { enableRoomSounds } from '../lib/room-sounds'
+import { defaultLocale, pathLocale, resolveLocale, savedLocale, type Locale } from '../i18n/locale'
+import { LocaleContext, useTranslate } from '../i18n/messages'
+import * as m from '../paraglide/messages.js'
 
-const getOrigin = createIsomorphicFn()
-  .server(() => getRequestUrl().origin)
-  .client(() => window.location.origin)
+const getDocumentData = createIsomorphicFn()
+  .server(() => {
+    setResponseHeader('Vary', 'Cookie, Accept-Language')
+    return {
+      origin: getRequestUrl().origin,
+      locale: resolveLocale('/', savedLocale(getRequestHeader('cookie') ?? ''), getRequestHeader('accept-language')),
+    }
+  })
+  .client(() => ({
+    origin: window.location.origin,
+    locale: resolveLocale('/', savedLocale(document.cookie), navigator.languages?.join(',') || navigator.language),
+  }))
 
-const title = 'Scrum Poker'
-const description = 'Quick estimates. Decisions in minutes. Create a room and estimate with your team. No sign-up required.'
-const imageAlt = 'Scrum Poker. Quick estimates. Decisions in minutes.'
+function documentLocale(pathname: string, negotiated: Locale = defaultLocale): Locale {
+  return pathname.startsWith('/dev/') ? defaultLocale : pathLocale(pathname) ?? negotiated
+}
 
 export const Route = createRootRoute({
-  loader: getOrigin,
-  head: ({ loaderData: source, matches }) => {
-    const image = `${source}/og-scrum-poker.png`
+  loader: getDocumentData,
+  head: ({ loaderData, matches }) => {
+    const source = loaderData?.origin ?? ''
+    const pathname = matches.at(-1)?.pathname ?? '/'
+    const locale = documentLocale(pathname, loaderData?.locale)
+    const title = m.brand({}, { locale })
+    const description = m.meta_description({}, { locale })
+    const imageAlt = m.meta_image_alt({}, { locale })
+    const image = `${source}/${locale === 'pt-BR' ? 'og-scrum-poker.png' : 'og-scrum-poker-en.png'}`
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -27,10 +45,11 @@ export const Route = createRootRoute({
         { title: title },
         { name: 'description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:locale', content: 'en_US' },
+        { property: 'og:locale', content: locale === 'pt-BR' ? 'pt_BR' : 'en_US' },
+        { property: 'og:locale:alternate', content: locale === 'pt-BR' ? 'en_US' : 'pt_BR' },
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
-        { property: 'og:url', content: `${source}${matches.at(-1)?.pathname ?? '/'}` },
+        { property: 'og:url', content: `${source}${pathname}` },
         { property: 'og:image', content: image },
         { property: 'og:image:type', content: 'image/png' },
         { property: 'og:image:width', content: '1200' },
@@ -49,21 +68,37 @@ export const Route = createRootRoute({
     }
   },
   shellComponent: RootDocument,
+  notFoundComponent: () => <DocumentMessage />,
+  errorComponent: () => <DocumentMessage error />,
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const data = Route.useLoaderData()
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const locale = documentLocale(pathname, data?.locale)
   useDocumentTheme()
   useEffect(enableRoomSounds, [])
   return (
-    <html lang="en-US" data-theme="tech" suppressHydrationWarning>
+    <html lang={locale} data-theme="tech" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
         <HeadContent />
       </head>
       <body>
-        <MotionConfig reducedMotion="user"><Notifications>{children}</Notifications></MotionConfig>
+        <LocaleContext.Provider value={locale}>
+          <MotionConfig reducedMotion="user"><Notifications>{children}</Notifications></MotionConfig>
+        </LocaleContext.Provider>
         <Scripts />
       </body>
     </html>
   )
+}
+
+function DocumentMessage({ error = false }: { error?: boolean }) {
+  const t = useTranslate()
+  const locale = useLocation({ select: (location) => pathLocale(location.pathname) })
+  return <main className="mx-auto max-w-xl p-8">
+    <h1 className="mb-4 text-2xl font-semibold">{t(error ? m.unexpected_error : m.not_found)}</h1>
+    <Link to="/{-$locale}" params={{ locale }} className="text-primary underline">{t(m.back_home)}</Link>
+  </main>
 }

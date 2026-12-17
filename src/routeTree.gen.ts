@@ -9,28 +9,13 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as CreateRouteImport } from './routes/create'
-import { Route as CriarRouteImport } from './routes/criar'
 import { Route as DevComponentesRouteImport } from './routes/dev.componentes'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
-import { Route as SCodeRouteImport } from './routes/s.$code'
+import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}.index'
+import { Route as Char123LocaleChar125CreateRouteImport } from './routes/{-$locale}.create'
+import { Route as Char123LocaleChar125CriarRouteImport } from './routes/{-$locale}.criar'
+import { Route as Char123LocaleChar125SCodeRouteImport } from './routes/{-$locale}.s.$code'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CreateRoute = CreateRouteImport.update({
-  id: '/create',
-  path: '/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CriarRoute = CriarRouteImport.update({
-  id: '/criar',
-  path: '/criar',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DevComponentesRoute = DevComponentesRouteImport.update({
   id: '/dev/componentes',
   path: '/dev/componentes',
@@ -41,96 +26,94 @@ const DevComponentsRoute = DevComponentsRouteImport.update({
   path: '/dev/components',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SCodeRoute = SCodeRouteImport.update({
-  id: '/s/$code',
-  path: '/s/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const Char123LocaleChar125IndexRoute =
+  Char123LocaleChar125IndexRouteImport.update({
+    id: '/{-$locale}/',
+    path: '/{-$locale}/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char123LocaleChar125CreateRoute =
+  Char123LocaleChar125CreateRouteImport.update({
+    id: '/{-$locale}/create',
+    path: '/{-$locale}/create',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char123LocaleChar125CriarRoute =
+  Char123LocaleChar125CriarRouteImport.update({
+    id: '/{-$locale}/criar',
+    path: '/{-$locale}/criar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char123LocaleChar125SCodeRoute =
+  Char123LocaleChar125SCodeRouteImport.update({
+    id: '/{-$locale}/s/$code',
+    path: '/{-$locale}/s/$code',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/create': typeof CreateRoute
-  '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
   '/dev/components': typeof DevComponentsRoute
-  '/s/$code': typeof SCodeRoute
+  '/{-$locale}/create': typeof Char123LocaleChar125CreateRoute
+  '/{-$locale}/criar': typeof Char123LocaleChar125CriarRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
+  '/{-$locale}/s/$code': typeof Char123LocaleChar125SCodeRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/create': typeof CreateRoute
-  '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
   '/dev/components': typeof DevComponentsRoute
-  '/s/$code': typeof SCodeRoute
+  '/{-$locale}/create': typeof Char123LocaleChar125CreateRoute
+  '/{-$locale}/criar': typeof Char123LocaleChar125CriarRoute
+  '/{-$locale}': typeof Char123LocaleChar125IndexRoute
+  '/{-$locale}/s/$code': typeof Char123LocaleChar125SCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/create': typeof CreateRoute
-  '/criar': typeof CriarRoute
   '/dev/componentes': typeof DevComponentesRoute
   '/dev/components': typeof DevComponentsRoute
-  '/s/$code': typeof SCodeRoute
+  '/{-$locale}/create': typeof Char123LocaleChar125CreateRoute
+  '/{-$locale}/criar': typeof Char123LocaleChar125CriarRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
+  '/{-$locale}/s/$code': typeof Char123LocaleChar125SCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/create'
-    | '/criar'
     | '/dev/componentes'
     | '/dev/components'
-    | '/s/$code'
+    | '/{-$locale}/create'
+    | '/{-$locale}/criar'
+    | '/{-$locale}/'
+    | '/{-$locale}/s/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/create'
-    | '/criar'
     | '/dev/componentes'
     | '/dev/components'
-    | '/s/$code'
+    | '/{-$locale}/create'
+    | '/{-$locale}/criar'
+    | '/{-$locale}'
+    | '/{-$locale}/s/$code'
   id:
     | '__root__'
-    | '/'
-    | '/create'
-    | '/criar'
     | '/dev/componentes'
     | '/dev/components'
-    | '/s/$code'
+    | '/{-$locale}/create'
+    | '/{-$locale}/criar'
+    | '/{-$locale}/'
+    | '/{-$locale}/s/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  CreateRoute: typeof CreateRoute
-  CriarRoute: typeof CriarRoute
   DevComponentesRoute: typeof DevComponentesRoute
   DevComponentsRoute: typeof DevComponentsRoute
-  SCodeRoute: typeof SCodeRoute
+  Char123LocaleChar125CreateRoute: typeof Char123LocaleChar125CreateRoute
+  Char123LocaleChar125CriarRoute: typeof Char123LocaleChar125CriarRoute
+  Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
+  Char123LocaleChar125SCodeRoute: typeof Char123LocaleChar125SCodeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/create': {
-      id: '/create'
-      path: '/create'
-      fullPath: '/create'
-      preLoaderRoute: typeof CreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/criar': {
-      id: '/criar'
-      path: '/criar'
-      fullPath: '/criar'
-      preLoaderRoute: typeof CriarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/dev/componentes': {
       id: '/dev/componentes'
       path: '/dev/componentes'
@@ -145,23 +128,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevComponentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/s/$code': {
-      id: '/s/$code'
-      path: '/s/$code'
-      fullPath: '/s/$code'
-      preLoaderRoute: typeof SCodeRouteImport
+    '/{-$locale}/': {
+      id: '/{-$locale}/'
+      path: '/{-$locale}'
+      fullPath: '/{-$locale}/'
+      preLoaderRoute: typeof Char123LocaleChar125IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/{-$locale}/create': {
+      id: '/{-$locale}/create'
+      path: '/{-$locale}/create'
+      fullPath: '/{-$locale}/create'
+      preLoaderRoute: typeof Char123LocaleChar125CreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/{-$locale}/criar': {
+      id: '/{-$locale}/criar'
+      path: '/{-$locale}/criar'
+      fullPath: '/{-$locale}/criar'
+      preLoaderRoute: typeof Char123LocaleChar125CriarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/{-$locale}/s/$code': {
+      id: '/{-$locale}/s/$code'
+      path: '/{-$locale}/s/$code'
+      fullPath: '/{-$locale}/s/$code'
+      preLoaderRoute: typeof Char123LocaleChar125SCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  CreateRoute: CreateRoute,
-  CriarRoute: CriarRoute,
   DevComponentesRoute: DevComponentesRoute,
   DevComponentsRoute: DevComponentsRoute,
-  SCodeRoute: SCodeRoute,
+  Char123LocaleChar125CreateRoute: Char123LocaleChar125CreateRoute,
+  Char123LocaleChar125CriarRoute: Char123LocaleChar125CriarRoute,
+  Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
+  Char123LocaleChar125SCodeRoute: Char123LocaleChar125SCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

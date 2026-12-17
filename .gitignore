@@ -21,3 +21,5 @@ data/
 !.dev.vars.example
 !.env.example
 .cloudflare/
+src/paraglide/
+project.inlang/cache/

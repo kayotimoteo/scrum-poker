@@ -7,7 +7,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "translations:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --output-structure locale-modules --strategy baseLocale --disable-async-local-storage --emit-ts-declarations",
+    "typecheck": "bun run translations:compile && tsc --noEmit",
     "deploy": "cf deploy",
     "cf-typegen": "cf workers types"
   },
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0",
+    "@inlang/paraglide-js": "^3.5.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
     "@types/react": "19",

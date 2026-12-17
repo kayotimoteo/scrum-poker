@@ -12,6 +12,7 @@ The interface is available in English and Brazilian Portuguese (pt-BR).
 - Use a configurable Fibonacci-style deck. Voters can change or clear their private vote until a spectator reveals the cards.
 - Set the item under discussion as text or a link, signal that you have a question or are stepping away, and start a new round when the team is ready.
 - See the vote breakdown and celebrate unanimous votes with an animation and sound.
+- Switch between English and Brazilian Portuguese from the header. Shared room links work in either language.
 - Switch between light and dark themes, mute sounds, and use keyboard shortcuts to vote or run a round.
 
 ## Tech stack
@@ -77,6 +78,10 @@ The deploy script runs `cf deploy`, which builds and publishes the Worker. The d
 ## Contributing
 
 See the [contributing guide](CONTRIBUTING.md) for the fork workflow, checks, and translation guidelines.
+
+### Translations
+
+Add new message keys to both [English](messages/en.json) and [Brazilian Portuguese](messages/pt-BR.json), then use the generated Paraglide message in the UI. To add a locale, follow the [translation workflow](CONTRIBUTING.md#translations).
 
 ## License
 

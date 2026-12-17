@@ -1,10 +1,12 @@
+import * as m from "../paraglide/messages.js"
+import { useLocale, useTranslate } from "../i18n/messages"
 import { Dialog } from "@base-ui/react/dialog"
 import { useForm, useStore } from "@tanstack/react-form"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ActionButton, AppHeader, notify, notifyUntilDismissed, ConsensusScale, Grid, Icon, InputField, Kbd, MemberRow, Metric, ParticipantTile, RadioGroup, RoleOption, RoomCodeField, SegmentOption, StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress } from "../components"
-import { ThemeButton } from "../components/theme-button"
+import { HeaderControls } from "../components/header-controls"
 import { DECKS, deckCards, type Deck, type Vote } from "../domain/deck-code"
 import type { Role } from "../domain/room"
 import type { HistoryRound, RoomSnapshot } from "../domain/snapshot"
@@ -26,21 +28,11 @@ const historyDetail = "text-[12.5px] text-muted-foreground"
 const option = "flex min-h-[38px] w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm leading-[1.3] text-foreground transition-colors duration-120 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-base [&>svg:first-child]:text-muted-foreground [&>span:first-of-type]:min-w-0 [&>span:first-of-type]:flex-1"
 const optionValue = "font-mono text-xs text-muted-foreground"
 
-const shortcuts = [
-  ["1…9", "Vote for the card at that position in the deck"],
-  ["Esc", "Clear your vote"],
-  ["D", "I have a question"],
-  ["A", "Be right back"],
-  ["R", "Reveal"],
-  ["N", "New round"],
-  ["T", "Edit the topic"],
-  ["H", "Round history"],
-  ["M", "Toggle mute"],
-  ["?", "Keyboard shortcuts"],
-] as const
-
-const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 })
-const formatNumber = (value: number | null) => value === null ? "—" : numberFormatter.format(value)
+function useNumberFormat() {
+  const locale = useLocale()
+  const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+  return (value: number | null) => value === null ? "—" : formatter.format(value)
+}
 const easeOut = [0.23, 1, 0.32, 1] as const
 const entry = { opacity: 1, y: 0 }
 const resultStart = { opacity: 0, y: 6 }
@@ -70,15 +62,29 @@ function useRoundMotion(snapshot: RoomSnapshot) {
 }
 
 export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: RoomParticipant }) {
+  const t = useTranslate()
+  const locale = useLocale()
+  const shortcuts = [
+    ["1…9", t(m.key_vote)],
+    ["Esc", t(m.key_clear)],
+    ["D", t(m.has_question)],
+    ["A", t(m.be_right_back)],
+    ["R", t(m.reveal)],
+    ["N", t(m.new_round)],
+    ["T", t(m.key_topic)],
+    ["H", t(m.round_history)],
+    ["M", t(m.key_mute)],
+    ["?", t(m.key_shortcuts)],
+  ] as const
   const send = useRoom((state) => state.send)
   const status = useRoom((state) => state.status)
   // Wait before showing the reconnect notice to avoid flicker on brief drops.
   useEffect(() => {
     if (status !== "reconnecting") return
     let close: (() => void) | undefined
-    const delayTimer = setTimeout(() => { close = notifyUntilDismissed("Reconnecting…", "The room will reconnect automatically.") }, 800)
+    const delayTimer = setTimeout(() => { close = notifyUntilDismissed(t(m.reconnecting), t(m.reconnect_help)) }, 800)
     return () => { clearTimeout(delayTimer); close?.() }
-  }, [status])
+  }, [status, locale])
   const optimisticVote = useRoom((state) => state.optimisticVote)
   const muted = usePrefs((state) => state.muted)
   const [panel, setPanel] = useState<"shortcuts" | "profile" | "participants" | "history" | "deck" | null>(null)
@@ -147,8 +153,8 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
 
   async function copy() {
     const ok = await tryCopyInvite(code)
-    if (ok) notify("success", "Link copied", "Paste it in your team's chat.")
-    else notify("error", "Couldn't copy the link", "Copy the address of this page.")
+    if (ok) notify("success", t(m.link_copied), t(m.paste_link))
+    else notify("error", t(m.copy_failed), t(m.copy_address))
     return ok
   }
 
@@ -158,27 +164,27 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
   async function copyTopicLink(link: string) {
     try {
       await navigator.clipboard.writeText(link)
-      notify("success", "Topic link copied")
+      notify("success", t(m.topic_copied))
     } catch {
-      notify("error", "Couldn't copy the topic link")
+      notify("error", t(m.topic_copy_failed))
     }
   }
-  const roundStatus = round.revealed ? "Cards revealed" : "Voting open"
+  const roundStatus = round.revealed ? t(m.revealed) : t(m.voting_open)
   const progress = <VoteProgress count={votedCount} total={voters.length}
-    pct={!round.revealed && awayParticipants.length ? `${awayParticipants.length} away` : undefined} />
-  const revealButton = showReveal && <ActionButton className="w-full" size="lg" label="Reveal" kbd="R"
+    pct={!round.revealed && awayParticipants.length ? t(m.away_count, { count: awayParticipants.length }) : undefined} />
+  const revealButton = showReveal && <ActionButton className="w-full" size="lg" label={t(m.reveal)} kbd="R"
     icon={<Icon name="eye" />} disabled={!canReveal} onClick={reveal} />
   const pendingVoters = snapshot.pendingVoters.length
   const revealNotice = snapshot.revealWarning && <p className={cn(helpText, "text-warning")} role="status">
-    {pendingVoters > 0 && `${pendingVoters} ${pendingVoters === 1 ? "vote is" : "votes are"} pending. `}
-    {questions.length > 0 && "Someone has a question."}
+    {pendingVoters > 0 && t(pendingVoters === 1 ? m.pending_one : m.pending_many, { count: pendingVoters }) + " "}
+    {questions.length > 0 && t(m.question_pending)}
   </p>
   const voteControls = <div className="flex gap-2 max-[760px]:gap-1.5 max-[760px]:[&_button]:gap-[5px] max-[760px]:[&_button]:px-2 max-[760px]:[&_button]:text-[12px] max-[760px]:[&_kbd]:hidden">
-    <StatusToggle label={<><span className={desktopOnly}>I have a question</span><span className="hidden max-[760px]:inline">Question</span></>} pressed={self.hasQuestion} onPressedChange={toggleQuestion} />
+    <StatusToggle label={<><span className={desktopOnly}>{t(m.has_question)}</span><span className="hidden max-[760px]:inline">{t(m.question_short)}</span></>} pressed={self.hasQuestion} onPressedChange={toggleQuestion} />
     <StatusToggle kind="away" pressed={self.away} onPressedChange={away} />
   </div>
   const displayStatus = (p: RoomParticipant) => participantStatus(p, p.deviceId === self.deviceId ? vote !== null : p.voted)
-  const displayName = (p: RoomParticipant) => p.deviceId === self.deviceId ? `${p.name} (you)` : p.name
+  const displayName = (p: RoomParticipant) => p.deviceId === self.deviceId ? t(m.self_name, { name: p.name }) : p.name
   const mobileOpen = !round.revealed
   const voting = !round.revealed && voter
 
@@ -190,39 +196,39 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
     <AppHeader className="max-[760px]:h-14 max-[760px]:px-4" homeHref="/" center={<div className={cn("flex min-w-0 animate-surge items-center gap-3.5 [&>div]:shrink-0", desktopOnly)}>
       <h1 className="ml-2 truncate border-l border-input pl-3.5 text-sm font-semibold">{snapshot.name}</h1><StatusPill label={roundStatus} tone={round.revealed ? "done" : "live"} />
     </div>} actions={<>
-      {!voter && <span className={cn("mr-2 flex min-w-0 animate-surge items-center gap-1.5 text-[13px] text-muted-foreground", desktopOnly)}><Icon name="eye" /> Spectator</span>}
+      {!voter && <span className={cn("mr-2 flex min-w-0 animate-surge items-center gap-1.5 text-[13px] text-muted-foreground", desktopOnly)}><Icon name="eye" /> {t(m.spectator)}</span>}
       <div className={cn("animate-surge", desktopOnly)}><RoomCodeField code={code} onCopy={copy} /></div>
-      <ActionButton className="hidden animate-surge max-[760px]:inline-flex" size="icon" tone="secondary" aria-label="Copy link" icon={<Icon name="share" />} onClick={() => void copy()} />
-      <ThemeButton className="max-[760px]:border-input max-[760px]:bg-card" />
-      <ActionButton className={cn("animate-surge", desktopOnly)} size="sm" tone="secondary" disabled={leaving} label={leaving ? "Leaving…" : "Leave"} icon={<Icon name="sign-out" />} onClick={leave} />
+      <ActionButton className="hidden animate-surge max-[760px]:inline-flex" size="icon" tone="secondary" aria-label={t(m.copy_link)} icon={<Icon name="share" />} onClick={() => void copy()} />
+      <HeaderControls className="max-[760px]:border-input max-[760px]:bg-card" />
+      <ActionButton className={cn("animate-surge", desktopOnly)} size="sm" tone="secondary" disabled={leaving} label={leaving ? t(m.leaving) : t(m.leave)} icon={<Icon name="sign-out" />} onClick={leave} />
     </>} />
     <motion.main className={cn("grid gap-4 px-7 pt-6 pb-8 max-[760px]:gap-3.5 max-[760px]:px-4 max-[760px]:pt-[18px] max-[760px]:pb-6", voting && "max-[760px]:pb-[180px]")}
       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={entry} transition={{ duration: reduceMotion ? 0.2 : 0.26, ease: easeOut }}>
       <div className="hidden gap-1.5 max-[760px]:grid">
-        <span className="font-mono text-[11px] text-muted-foreground">ROOM {code}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{t(m.room_label_upper, { code })}</span>
         <div className="flex items-center justify-between gap-2.5 [&>div]:shrink-0">
           <h1 className="text-[22px] leading-[1.2] font-medium tracking-[-.03em]">{snapshot.name}</h1>
-          <StatusPill label={round.revealed ? roundStatus : "Open"} tone={round.revealed ? "done" : "live"} />
+          <StatusPill label={round.revealed ? roundStatus : t(m.open)} tone={round.revealed ? "done" : "live"} />
         </div>
       </div>
       <div className={cn("grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[760px]:grid-cols-1 max-[760px]:gap-3.5 min-[761px]:max-[1100px]:grid-cols-[minmax(0,1fr)_290px]")}>
         <div className="grid min-w-0 gap-3">
           {item === null
-            ? <TopicField mode="read" value={topic || (voter ? "No topic" : "Add topic")} href={href}
+            ? <TopicField mode="read" value={topic || (voter ? t(m.no_topic) : t(m.add_topic))} href={href}
               actions={(href || !voter) && <div className="flex shrink-0 items-center gap-1">
                 {href && <>
-                  <ActionButton size="icon" tone="ghost" aria-label="Copy topic link" title="Copy topic link"
+                  <ActionButton size="icon" tone="ghost" aria-label={t(m.copy_topic)} title={t(m.copy_topic)}
                     icon={<Icon name="copy" />} onClick={() => void copyTopicLink(href)} />
-                  <ActionButton size="icon" tone="ghost" aria-label="Open topic link in a new tab" title="Open link in a new tab"
+                  <ActionButton size="icon" tone="ghost" aria-label={t(m.open_topic)} title={t(m.open_link)}
                     icon={<Icon name="arrow-square-out" />} nativeButton={false}
                     render={<a href={href} target="_blank" rel="noopener noreferrer" />} />
                 </>}
                 {!voter && <ActionButton className="max-[760px]:[&_kbd]:hidden" size="sm" tone="ghost"
-                  label="Edit" kbd="T" onClick={editTopic} aria-label="Edit topic" />}
+                  label={t(m.edit)} kbd="T" onClick={editTopic} aria-label={t(m.edit_topic)} />}
               </div>} />
             : <TopicField mode="edit" value={item} ref={field} onValueChange={setDraftTopic}
-              placeholder="Paste a link or enter a name" onBlur={saveTopic}
+              placeholder={t(m.topic_placeholder)} onBlur={saveTopic}
               onKeyDown={(event) => {
                 if (event.key === "Escape") setDraftTopic(null)
                 if (event.key === "Enter") saveTopic()
@@ -264,12 +270,12 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
             "max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-[calc(26px+env(safe-area-inset-bottom))] max-[760px]:shadow-[0_-6px_28px_rgb(15_23_42/.05)]")}>
             <div className="flex justify-between gap-3 max-[760px]:items-center max-[760px]:gap-1.5 min-[761px]:max-[1100px]:flex-wrap">
               <div className={desktopOnly}>
-                <h2 className={cn(sectionLabel, "mb-1")}>Your vote</h2>
-                <p className="mb-1 text-[22px] font-medium tracking-[-.03em]">{self.away ? "You're away." : vote !== null ? <>You voted <span key={vote} className="inline-block text-primary motion-safe:animate-text-change">{vote} {vote === 1 ? "point" : "points"}</span>.</> : "Choose your card."}</p>
-                <p className={helpText}>{self.away ? "Turn off your away status to vote." : "You can change your vote until the reveal. Your vote stays hidden until then."}</p>
+                <h2 className={cn(sectionLabel, "mb-1")}>{t(m.your_vote)}</h2>
+                <p className="mb-1 text-[22px] font-medium tracking-[-.03em]">{self.away ? t(m.you_away) : vote !== null ? <>{t(m.you_voted)} <span key={vote} className="inline-block text-primary motion-safe:animate-text-change">{t(vote === 1 ? m.point_count_one : m.point_count_many, { count: vote })}</span>.</> : t(m.choose_card)}</p>
+                <p className={helpText}>{self.away ? t(m.turn_off_away) : t(m.hidden_vote)}</p>
               </div>
-              <p className={cn(helpText, "hidden max-[760px]:block max-[760px]:text-xs max-[760px]:leading-[1.3]")}>{self.away ? "You're away. Turn off your away status to vote." : vote !== null ? `You voted ${vote} ${vote === 1 ? "point" : "points"}.` : "Choose your card."}</p>
-              <div>{voteControls}<p className={cn(helpText, desktopOnly, "mt-[7px] text-right min-[761px]:max-[1100px]:text-left")}>Let your team know without leaving the round.</p></div>
+              <p className={cn(helpText, "hidden max-[760px]:block max-[760px]:text-xs max-[760px]:leading-[1.3]")}>{self.away ? t(m.away_mobile) : vote !== null ? t(vote === 1 ? m.you_voted_one : m.you_voted_many, { count: vote }) : t(m.choose_card)}</p>
+              <div>{voteControls}<p className={cn(helpText, desktopOnly, "mt-[7px] text-right min-[761px]:max-[1100px]:text-left")}>{t(m.tell_team)}</p></div>
             </div>
             <div className="mt-7 flex flex-wrap items-end justify-between gap-3 max-[760px]:mt-4">
               <div style={{ "--card-count": cards.length } as CSSProperties} className={cn(
@@ -282,8 +288,8 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
                   selected={vote === card} onSelectedChange={(selected) => selected ? castVote(card) : clearVote()} />)}
               </div>
               <div className={cn("ml-auto flex items-center gap-2 whitespace-nowrap", desktopOnly)}>
-                <span className={helpText}><Kbd>1</Kbd> – <Kbd>{cards.length}</Kbd> vote</span>
-                <ActionButton size="sm" tone="ghost" label="Clear" kbd="Esc" disabled={vote === null} onClick={clearVote} />
+                <span className={helpText}><Kbd>1</Kbd> – <Kbd>{cards.length}</Kbd> {t(m.vote)}</span>
+                <ActionButton size="sm" tone="ghost" label={t(m.clear)} kbd="Esc" disabled={vote === null} onClick={clearVote} />
               </div>
             </div>
           </section>}
@@ -291,55 +297,55 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
         <aside className="grid min-w-0 gap-3">
           {result ? <>
             {voter && <motion.section className={cn(surfaceClass, "grid gap-3")} {...afterCards(0)}>
-              <h2 className={cn(sectionLabel, "mb-1")}>Your vote</h2>
+              <h2 className={cn(sectionLabel, "mb-1")}>{t(m.your_vote)}</h2>
               <p className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
                 <strong className="text-[44px] leading-[1.1] font-medium text-primary">{vote ?? "—"}</strong>
-                {ownMark === "consensus" ? "in consensus" : ownMark === "outlier" ? "outlier" : vote === null ? "No vote" : ""}
+                {ownMark === "consensus" ? t(m.in_consensus) : ownMark === "outlier" ? t(m.outlier) : vote === null ? t(m.no_vote) : ""}
               </p>
             </motion.section>}
             <motion.section className={cn(surfaceClass, "grid gap-3")} {...afterCards(0.06)}>
-              <h2 className={cn(sectionLabel, "mb-1")}>Next step</h2>
+              <h2 className={cn(sectionLabel, "mb-1")}>{t(m.next_step)}</h2>
               {(outliers.length > 0 || result.consensus) && <p className="text-xl leading-[1.25] font-medium tracking-[-.025em] text-balance">
-                {outliers.length ? "Hear from the outliers before voting again." : "Discuss the result with your team."}
+                {outliers.length ? t(m.hear_outliers) : t(m.discuss)}
               </p>}
               {outliers.length > 0 && <p className={helpText}>
-                {outliers.map((p) => `${p.name} (${p.vote})`).join(", ")} {outliers.length === 1 ? "was" : "were"} far from the consensus.
+                {t(outliers.length === 1 ? m.outlier_one : m.outlier_many, { names: outliers.map((p) => `${p.name} (${p.vote})`).join(", ") })}
               </p>}
               {voter && voteControls}
-              <ActionButton className="w-full" size="lg" label="New round" kbd="N" icon={<Icon name="refresh" />} onClick={newRound} />
-              <p className={helpText}>Clears everyone's votes.</p>
+              <ActionButton className="w-full" size="lg" label={t(m.new_round)} kbd="N" icon={<Icon name="refresh" />} onClick={newRound} />
+              <p className={helpText}>{t(m.clear_all)}</p>
             </motion.section>
           </> : null}
           <section className={cn(surfaceClass, "grid gap-3", !round.revealed && desktopOnly)}>
-            <h2 className={cn(sectionLabel, "mb-1")}>{round.revealed ? "Participation" : "Progress"}</h2>
+            <h2 className={cn(sectionLabel, "mb-1")}>{round.revealed ? t(m.participation) : t(m.progress)}</h2>
             {progress}
             {!round.revealed && <>
               {(questions.length > 0 || awayParticipants.length > 0) && <div className="mt-1.5 grid gap-2 border-t pt-3">
-                {questions.length > 0 && <><p className={helpText}>Questions</p>{questions.map((p) => <div className={cn(detail, "text-primary")} key={p.deviceId}><Icon name="question" /><span className="flex-1 text-foreground">{displayName(p)}</span><small className="text-right font-mono text-[11px]">resolve before revealing</small></div>)}</>}
-                {awayParticipants.length > 0 && <><p className={helpText}>Be right back</p>{awayParticipants.map((p) => <div className={cn(detail, "text-muted-foreground")} key={p.deviceId}><Icon name="coffee" /><span className="flex-1 text-foreground">{displayName(p)}</span><small className="text-right font-mono text-[11px]">doesn't count as pending</small></div>)}</>}
+                {questions.length > 0 && <><p className={helpText}>{t(m.questions)}</p>{questions.map((p) => <div className={cn(detail, "text-primary")} key={p.deviceId}><Icon name="question" /><span className="flex-1 text-foreground">{displayName(p)}</span><small className="text-right font-mono text-[11px]">{t(m.resolve_questions)}</small></div>)}</>}
+                {awayParticipants.length > 0 && <><p className={helpText}>{t(m.be_right_back)}</p>{awayParticipants.map((p) => <div className={cn(detail, "text-muted-foreground")} key={p.deviceId}><Icon name="coffee" /><span className="flex-1 text-foreground">{displayName(p)}</span><small className="text-right font-mono text-[11px]">{t(m.away_not_pending)}</small></div>)}</>}
               </div>}
               {revealNotice}
               {revealButton}
             </>}
           </section>
           <section className={surfaceClass} aria-labelledby="room-settings">
-            <h2 className={sectionLabel} id="room-settings">Settings</h2>
+            <h2 className={sectionLabel} id="room-settings">{t(m.settings)}</h2>
             <div className="-mx-2.5 -mt-1 -mb-2.5 grid [&>div+div]:mt-1.5 [&>div+div]:border-t [&>div+div]:pt-1.5">
               <div className="grid">
                 {voter
-                  ? <div className={option}><Icon name="cards" /><span>Deck</span><span className={optionValue}>{deck}</span></div>
-                  : <SettingsOption icon="cards" label="Deck" value={deck} open onClick={() => setPanel("deck")} />}
-                {!round.revealed && <SettingsOption icon="refresh" label="New round" kbd="N" cue={null} onClick={newRound} />}
-                <SettingsOption icon="history" label="History" kbd="H" onClick={() => setPanel("history")} />
+                  ? <div className={option}><Icon name="cards" /><span>{t(m.deck)}</span><span className={optionValue}>{deck}</span></div>
+                  : <SettingsOption icon="cards" label={t(m.deck)} value={deck} open onClick={() => setPanel("deck")} />}
+                {!round.revealed && <SettingsOption icon="refresh" label={t(m.new_round)} kbd="N" cue={null} onClick={newRound} />}
+                <SettingsOption icon="history" label={t(m.history)} kbd="H" onClick={() => setPanel("history")} />
               </div>
               <div className="grid">
-                <SettingsOption icon="users" label="Participants" value={snapshot.participants.length} open onClick={() => setPanel("participants")} />
-                <SettingsOption icon="user" label="My profile" value={self.role} open onClick={() => setPanel("profile")} />
-                <SettingsOption className="hidden max-[760px]:flex" icon="sign-out" label={leaving ? "Leaving…" : "Leave"} cue={null} disabled={leaving} onClick={leave} />
+                <SettingsOption icon="users" label={t(m.participants)} value={snapshot.participants.length} open onClick={() => setPanel("participants")} />
+                <SettingsOption icon="user" label={t(m.profile)} value={t(voter ? m.voter : m.spectator)} open onClick={() => setPanel("profile")} />
+                <SettingsOption className="hidden max-[760px]:flex" icon="sign-out" label={leaving ? t(m.leaving) : t(m.leave)} cue={null} disabled={leaving} onClick={leave} />
               </div>
               <div className="grid">
-                <SettingsOption icon={muted ? "speaker-slash" : "speaker"} label="Sound" value={muted ? "Muted" : "On"} kbd="M" pressed={!muted} cue={null} onClick={toggleMute} />
-                <SettingsOption icon="keyboard" label="Shortcuts" kbd="?" onClick={() => setPanel("shortcuts")} />
+                <SettingsOption icon={muted ? "speaker-slash" : "speaker"} label={t(m.sound)} value={muted ? t(m.muted) : t(m.sound_on)} kbd="M" pressed={!muted} cue={null} onClick={toggleMute} />
+                <SettingsOption icon="keyboard" label={t(m.shortcuts)} kbd="?" onClick={() => setPanel("shortcuts")} />
               </div>
             </div>
           </section>
@@ -356,13 +362,13 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
           panel === "history" && "w-[min(560px,calc(100%-32px))]",
         )}>
           <div className="flex shrink-0 items-center justify-between gap-3 border-b pt-4 pr-4 pb-3 pl-6">
-            <Dialog.Title className="text-[17px] font-semibold tracking-[-.01em]">{panel === "shortcuts" ? "Shortcuts" : panel === "profile" ? "My profile" : panel === "history" ? "Round history" : panel === "deck" ? "Deck" : "Participants"}</Dialog.Title>
-            <Dialog.Close render={<ActionButton size="icon" tone="ghost" aria-label="Close" icon={<Icon name="x" />} />} />
+            <Dialog.Title className="text-[17px] font-semibold tracking-[-.01em]">{panel === "shortcuts" ? t(m.shortcuts) : panel === "profile" ? t(m.profile) : panel === "history" ? t(m.round_history) : panel === "deck" ? t(m.deck) : t(m.participants)}</Dialog.Title>
+            <Dialog.Close render={<ActionButton size="icon" tone="ghost" aria-label={t(m.close)} icon={<Icon name="x" />} />} />
           </div>
           <div className={cn("grid min-h-0 content-start gap-4 overflow-y-auto overscroll-contain px-6 pt-5 pb-6", panel === "history" && "pt-1 pb-2")}>
           {panel === "history" && <RoundHistory rounds={snapshot.history} />}
           {panel === "deck" && <>
-            <RadioGroup aria-label="Deck" aria-describedby="room-deck-help" value={deck} onValueChange={(nextValue: Deck) => {
+            <RadioGroup aria-label={t(m.deck)} aria-describedby="room-deck-help" value={deck} onValueChange={(nextValue: Deck) => {
               if (nextValue !== deck) {
                 prefs.getState().update({ lastDeck: nextValue })
                 void send({ kind: "changeDeck", deck: nextValue })
@@ -371,7 +377,7 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
             }} className="grid grid-cols-5 gap-1 rounded-md border border-input bg-secondary p-1 [&>button]:px-0">
               {DECKS.map((value) => <SegmentOption key={value} value={value} label={value} compact />)}
             </RadioGroup>
-            <p className={helpText} id="room-deck-help">Changing the deck starts a new round and clears all votes.</p>
+            <p className={helpText} id="room-deck-help">{t(m.deck_resets)}</p>
           </>}
           {panel === "shortcuts" && <dl>
             {shortcuts.filter(([key]) => !voter || (key !== "R" && key !== "T")).map(([key, action]) =>
@@ -421,25 +427,26 @@ function SettingsOption({ icon, label, value, kbd, open, pressed, disabled, clas
   </button>
 }
 
-const timeFormatter = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" })
-
 function RoundHistory({ rounds }: { rounds: readonly HistoryRound[] }) {
-  if (rounds.length === 0) return <p className={helpText}>No revealed rounds yet. Rounds appear here after you reveal the cards.</p>
+  const t = useTranslate()
+  const formatNumber = useNumberFormat()
+  const timeFormatter = new Intl.DateTimeFormat(useLocale(), { hour: "2-digit", minute: "2-digit" })
+  if (rounds.length === 0) return <p className={helpText}>{t(m.no_history)}</p>
   return <ol className="[&>li+li]:border-t">
     {rounds.map(({ id, topic, deck, revealedAt, votes, result: { consensus, metrics } }, i) => {
       const range = metrics.minimum === null || metrics.maximum === null ? null
         : metrics.minimum === metrics.maximum ? null : `${metrics.minimum}–${metrics.maximum}`
-      const details = [`Round ${rounds.length - i}`, `Deck ${deck}`]
-      if (metrics.average !== null) details.push(`avg. ${formatNumber(metrics.average)}`)
+      const details = [t(m.history_round, { count: rounds.length - i }), t(m.history_deck, { deck })]
+      if (metrics.average !== null) details.push(t(m.history_average, { average: formatNumber(metrics.average) }))
       if (range) details.push(range)
       return <li key={id} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3.5 py-4">
         <div className={cn(
           "grid h-11 place-items-center rounded-md border bg-secondary font-mono text-lg font-medium text-muted-foreground",
           consensus && "border-primary/40 bg-primary/12 text-primary",
-        )} aria-label={consensus ? `Top vote: ${consensus.vote}` : "No consensus"}>{consensus?.vote ?? "—"}</div>
+        )} aria-label={consensus ? t(m.top_vote_value, { value: consensus.vote }) : t(m.no_consensus)}>{consensus?.vote ?? "—"}</div>
         <div className="grid min-w-0 gap-1">
           <div className="flex items-baseline justify-between gap-3">
-            <strong className={cn("min-w-0 truncate text-sm font-medium", !topic && "text-muted-foreground")}>{topic || "No topic"}</strong>
+            <strong className={cn("min-w-0 truncate text-sm font-medium", !topic && "text-muted-foreground")}>{topic || t(m.no_topic)}</strong>
             <time className="shrink-0 font-mono text-xs text-muted-foreground" dateTime={new Date(revealedAt).toISOString()}>{timeFormatter.format(revealedAt)}</time>
           </div>
           <p className={historyDetail}>{details.join(" · ")}</p>
@@ -447,7 +454,7 @@ function RoundHistory({ rounds }: { rounds: readonly HistoryRound[] }) {
             ? <ul className="mt-1.5 flex flex-wrap gap-1">{votes.map((v) => <li key={v.deviceId}
               className="inline-flex h-[22px] items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
               {v.name} <b className="font-mono text-xs font-semibold text-foreground">{v.vote}</b></li>)}</ul>
-            : <p className={historyDetail}>Nobody voted.</p>}
+            : <p className={historyDetail}>{t(m.nobody_voted)}</p>}
         </div>
       </li>
     })}
@@ -455,6 +462,7 @@ function RoundHistory({ rounds }: { rounds: readonly HistoryRound[] }) {
 }
 
 function Profile({ self, onSave }: { self: RoomParticipant; onSave: (name: string, role: Role) => void }) {
+  const t = useTranslate()
   const form = useForm({
     defaultValues: { name: self.name, role: self.role },
     onSubmitInvalid: focusFirstError,
@@ -465,19 +473,19 @@ function Profile({ self, onSave }: { self: RoomParticipant; onSave: (name: strin
     event.preventDefault()
     void form.handleSubmit()
   }}>
-    <form.Field name="name" validators={{ onChange: requiredText("Enter your name.") }}>
-      {(field) => <InputField label="Your name" value={field.state.value} required
-        error={fieldError(field.state.meta, triedSubmit)} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
+    <form.Field name="name" validators={{ onChange: requiredText }}>
+      {(field) => <InputField label={t(m.your_name)} value={field.state.value} required
+        error={fieldError(field.state.meta, triedSubmit, t(m.require_profile_name))} onBlur={field.handleBlur} onValueChange={field.handleChange} />}
     </form.Field>
     <form.Field name="role">
       {(field) => (
-        <RadioGroup aria-label="Room role" value={field.state.value} onValueChange={field.handleChange} className="grid gap-2">
+        <RadioGroup aria-label={t(m.room_role)} value={field.state.value} onValueChange={field.handleChange} className="grid gap-2">
           <RoleOption role="Voter" />
           <RoleOption role="Spectator" />
         </RadioGroup>
       )}
     </form.Field>
-    <ActionButton type="submit" label="Save" />
+    <ActionButton type="submit" label={t(m.save)} />
   </form>
 }
 
@@ -486,19 +494,21 @@ function RoomResults({ snapshot, result, delayMs }: {
   result: NonNullable<RoomSnapshot["result"]>
   delayMs: number | null
 }) {
+  const t = useTranslate()
+  const formatNumber = useNumberFormat()
   const { consensus, metrics, unanimity } = result
   const { frequencies, median } = distribution(snapshot)
   const range = metrics.minimum === null || metrics.maximum === null ? "—"
     : metrics.minimum === metrics.maximum ? metrics.minimum : `${metrics.minimum}–${metrics.maximum}`
   const chartDelay = (delayMs ?? 0) + 0.04
   const unanimityDelay = chartDelay + resultDuration
-  return <section className={cn(surfaceClass, "overflow-hidden p-0")} aria-label="Round results">
+  return <section className={cn(surfaceClass, "overflow-hidden p-0")} aria-label={t(m.round_results)}>
     {unanimity && <motion.div
       className="relative flex items-center gap-2 overflow-hidden bg-accent px-6 py-3 font-semibold text-primary"
       style={{ "--unanimity-delay": `${unanimityDelay}s` } as CSSProperties}
       initial={delayMs === null ? false : { opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.22, delay: unanimityDelay, ease: easeOut }}
-      role="status"><Icon name="check" /> Unanimous · {consensus?.vote} {consensus?.vote === 1 ? "point" : "points"}
+      role="status"><Icon name="check" /> {consensus && t(consensus.vote === 1 ? m.unanimous_one : m.unanimous_many, { count: consensus.vote })}
       {delayMs !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(110deg,transparent_25%,currentColor_50%,transparent_75%)] motion-safe:block motion-safe:animate-shine" />}
     </motion.div>}
     <motion.div className={cn(
@@ -506,10 +516,10 @@ function RoomResults({ snapshot, result, delayMs }: {
       "max-[760px]:grid-cols-2 max-[760px]:[&>div]:px-4 max-[760px]:[&>div]:py-3.5 max-[760px]:[&>div:nth-child(n+3)]:border-t max-[760px]:[&>div:nth-child(3)]:border-l-0",
     )} initial={delayMs === null ? false : resultStart}
       animate={entry} transition={{ duration: resultDuration, delay: delayMs ?? 0, ease: easeOut }}>
-      <Metric label="Top vote" value={consensus?.vote ?? "—"} caption={consensus ? `${consensus.inConsensus.length} of ${metrics.count} votes` : "No consensus"} tone={consensus ? "accent" : "default"} />
-      <Metric label="Average" value={formatNumber(metrics.average)} caption="points" />
-      <Metric label="Median" value={formatNumber(median)} caption="points" />
-      <Metric label="Range" value={range} caption={metrics.minimum !== metrics.maximum ? "vote range" : "points"} />
+      <Metric label={t(m.top_vote)} value={consensus?.vote ?? "—"} caption={consensus ? t(metrics.count === 1 ? m.vote_count_one : m.vote_count_many, { count: consensus.inConsensus.length, total: metrics.count }) : t(m.no_consensus)} tone={consensus ? "accent" : "default"} />
+      <Metric label={t(m.average)} value={formatNumber(metrics.average)} caption={t(m.points)} />
+      <Metric label={t(m.median)} value={formatNumber(median)} caption={t(m.points)} />
+      <Metric label={t(m.range)} value={range} caption={metrics.minimum !== metrics.maximum ? t(m.vote_range) : t(m.points)} />
     </motion.div>
     <motion.div className="px-14 pt-10 pb-[30px] max-[760px]:px-1.5 max-[760px]:py-4" initial={delayMs === null ? false : resultStart}
       animate={entry} transition={{ duration: resultDuration, delay: chartDelay, ease: easeOut }}>

@@ -1,3 +1,5 @@
+import * as m from "../paraglide/messages.js"
+import { useTranslate } from "../i18n/messages"
 import { motion } from "motion/react"
 import { cn } from "../lib/utils"
 import { ActionButton } from "./actions"
@@ -13,12 +15,11 @@ const ledColors = {
 } as const
 
 const tileStatuses = {
-  voted: "voted",
-  pending: "pending",
-  hasQuestion: "has a question",
-  away: "away",
-  disconnected: "disconnected",
-  revealed: "",
+  voted: m.status_voted,
+  pending: m.status_pending,
+  hasQuestion: m.tile_question,
+  away: m.status_away,
+  disconnected: m.status_disconnected,
 }
 
 type Identity = { name: string; initials: string }
@@ -34,9 +35,10 @@ type ParticipantTileProps = Identity & {
 )
 
 export function ParticipantTile({ name, initials, you, disconnected, state, value, flag = "none", voteFeedback, revealDelay }: ParticipantTileProps) {
+  const t = useTranslate()
   const status = disconnected ? "disconnected" : state
   const subdued = status === "away" || status === "disconnected"
-  const text = status !== "revealed" ? tileStatuses[status] : { none: "", consensus: "in consensus", outlier: "outlier" }[flag]
+  const text = status !== "revealed" ? t(tileStatuses[status]) : { none: "", consensus: t(m.in_consensus), outlier: t(m.outlier) }[flag]
   const statusColor = { voted: "", pending: "text-warning", hasQuestion: "text-primary", away: "", disconnected: "", revealed: flag === "consensus" ? "text-primary" : flag === "outlier" ? "text-warning" : "" }[status]
   const cardBack = "h-9 w-[26px] rounded-[5px] border border-primary/35 bg-accent"
   const face = <span className={cn("text-[34px] leading-[.9] font-medium tracking-[-0.04em] tabular-nums", flag === "consensus" && "text-primary")}>{value ?? "—"}</span>
@@ -49,7 +51,7 @@ export function ParticipantTile({ name, initials, you, disconnected, state, valu
     )}>
       <div className="flex items-center gap-2.5">
         <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[11px] font-medium", you && "bg-primary text-primary-foreground", subdued && "opacity-60")}>{initials}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", subdued && "opacity-60")}>{name}{you && " (you)"}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", subdued && "opacity-60")}>{you ? t(m.self_name, { name }) : name}</span>
         <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full transition-colors duration-300", ledColors[status])} />
       </div>
       <div key={voteFeedback} className={cn("flex items-end justify-between gap-2.5", voteFeedback != null && "motion-safe:animate-vote-feedback")}>
@@ -76,12 +78,12 @@ export function ParticipantTile({ name, initials, you, disconnected, state, valu
 }
 
 const memberStatuses = {
-  voted: { text: "voted", mark: "size-[7px] bg-success" },
-  pending: { text: "pending", mark: "size-[7px] bg-warning" },
-  hasQuestion: { text: "has a question", icon: "question" },
-  away: { text: "away", icon: "coffee" },
-  disconnected: { text: "disconnected", icon: "wifi-slash" },
-  spectator: { text: "Spectator", mark: "size-[5px] border-[1.5px] border-muted-foreground" },
+  voted: { text: m.status_voted, mark: "size-[7px] bg-success" },
+  pending: { text: m.status_pending, mark: "size-[7px] bg-warning" },
+  hasQuestion: { text: m.member_question, icon: "question" },
+  away: { text: m.status_away, icon: "coffee" },
+  disconnected: { text: m.status_disconnected, icon: "wifi-slash" },
+  spectator: { text: m.spectator, mark: "size-[5px] border-[1.5px] border-muted-foreground" },
 } as const
 
 export function MemberRow({ name, initials, status, onRemove, voteFeedback }: Identity & {
@@ -89,6 +91,7 @@ export function MemberRow({ name, initials, status, onRemove, voteFeedback }: Id
   onRemove?: () => void
   voteFeedback?: number | null
 }) {
+  const t = useTranslate()
   const details = memberStatuses[status]
   const subdued = (status === "away" || status === "disconnected") && "opacity-55"
   return (
@@ -97,9 +100,9 @@ export function MemberRow({ name, initials, status, onRemove, voteFeedback }: Id
       <span className={cn("min-w-0 flex-1 truncate text-[13.5px] font-medium", subdued)}>{name}</span>
       <span key={voteFeedback} className={cn("inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground", status === "hasQuestion" && "text-primary", voteFeedback != null && "motion-safe:animate-vote-feedback")}>
         {"icon" in details ? <Icon name={details.icon} className="text-xs" /> : <span aria-hidden="true" className={cn("rounded-full", details.mark)} />}
-        {details.text}
+        {t(details.text)}
       </span>
-      {onRemove && <ActionButton tone="ghost" size="sm" label="Remove from room" aria-label={`Remove ${name} from room`} onClick={onRemove} />}
+      {onRemove && <ActionButton tone="ghost" size="sm" label={t(m.remove)} aria-label={t(m.remove_name, { name })} onClick={onRemove} />}
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import * as m from "../paraglide/messages.js"
+import { useTranslate } from "../i18n/messages"
 import type { CSSProperties, ReactNode } from "react"
 import type { Vote } from "../domain/deck-code"
 import { cn } from "../lib/utils"
@@ -17,17 +19,18 @@ export function Metric({ label, value, caption, tone = "default" }: {
   )
 }
 
-export function VoteProgress({ count, total, label = `${count} of ${total} voted`, pct }: {
+export function VoteProgress({ count, total, label, pct }: {
   count: number
   total: number
   label?: string
   pct?: string
 }) {
+  const t = useTranslate()
   const fraction = total > 0 ? count / total : 0
   return (
     <div className="flex w-full flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm font-medium">{label ?? t(m.voted_count, { count, total })}</span>
         <span className="font-mono text-xs text-muted-foreground">{pct ?? `${Math.round(fraction * 100)}%`}</span>
       </div>
       <div aria-hidden="true" className="flex gap-1">
@@ -50,12 +53,15 @@ export function ConsensusScale({ deck, counts, top = null, growDelay }: {
   /** Seconds before the bars grow. Omit to display them immediately. */
   growDelay?: number
 }) {
+  const t = useTranslate()
   if (!deck.length) return null
   const min = Math.min(...deck)
   const max = Math.max(...deck)
   const peak = Math.max(6, ...deck.map(value => counts[value] ?? 0))
   return (
-    <div className="w-full px-6 font-mono" role="img" aria-label={`Vote distribution. ${deck.map(value => `${value}: ${counts[value] ?? 0}${value === top ? " (most voted)" : ""}`).join(", ")}.`}>
+    <div className="w-full px-6 font-mono" role="img" aria-label={t(m.vote_distribution, { distribution: deck.map((value) => value === top
+      ? t(m.distribution_top, { value, count: counts[value] ?? 0 })
+      : `${value}: ${counts[value] ?? 0}`).join(", ") })}>
       <div aria-hidden="true" className="relative mb-8 h-[121px] border-b border-input">
         {deck.map((value, index) => {
           const count = counts[value] ?? 0
@@ -84,10 +90,12 @@ const pillTones = {
   reconnecting: "bg-warning",
 }
 
-export function StatusPill({ tone = "live", label = tone === "reconnecting" ? "Reconnecting…" : undefined }: {
+export function StatusPill({ tone = "live", label }: {
   tone?: keyof typeof pillTones
   label?: string
 }) {
+  const t = useTranslate()
+  label ??= tone === "reconnecting" ? t(m.reconnecting) : undefined
   return (
     <div role={tone === "reconnecting" ? "status" : undefined} className={cn(
       "inline-flex h-8 items-center gap-2.5 rounded-full border bg-foreground/6 px-3.5 font-mono text-[13px]",

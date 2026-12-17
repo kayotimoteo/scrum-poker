@@ -5,6 +5,7 @@ import { createStore } from "zustand/vanilla"
 import { decodeRoomData, encodeRoomData, type Wire } from "./room-compatibility"
 import type { Deck } from "../domain/deck-code"
 import type { RoomAction, RoomData, Role } from "../domain/room"
+import { isLocale, localeCookie, type Locale } from "../i18n/locale"
 
 export type LastRoom = Omit<RoomData, "roundId">
 export type Theme = "system" | "dark" | "light"
@@ -19,6 +20,7 @@ interface Preferences {
   lastRoomName: string
   lastDeck: Deck
   theme: Theme
+  locale?: Locale
   muted: boolean
   volume: number
   lastRoom: LastRoom | null
@@ -52,7 +54,12 @@ export function createPrefs(storage?: BrowserStorage) {
       set({ deviceId })
       return deviceId
     },
-    update: (data) => set(data),
+    update: (data) => {
+      set(data)
+      if (typeof document !== "undefined" && isLocale(data.locale ?? undefined)) {
+        document.cookie = `${localeCookie}=${data.locale}; Path=/; Max-Age=31536000; SameSite=Lax`
+      }
+    },
   }), {
     name: PREFS_KEY,
     skipHydration: true,

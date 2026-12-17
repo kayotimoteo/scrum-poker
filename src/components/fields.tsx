@@ -1,3 +1,5 @@
+import * as m from "../paraglide/messages.js"
+import { useTranslate } from "../i18n/messages"
 import { Button } from "@base-ui/react/button"
 import { Input } from "@base-ui/react/input"
 import type { ComponentProps, ReactNode } from "react"
@@ -9,6 +11,7 @@ import { Icon } from "./icon"
 
 /** Show confirmation for two seconds when `onCopy` reports success. */
 export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: string) => Promise<boolean> }) {
+  const t = useTranslate()
   const normalized = normalizeRoomCode(code)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -18,7 +21,7 @@ export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: s
   }, [copied])
   return (
     <div className="inline-flex h-9 items-center rounded-md border border-input bg-card font-mono">
-      <span className="ps-3 pe-2.5 text-[11px] tracking-[0.1em] text-muted-foreground uppercase">Room</span>
+      <span className="ps-3 pe-2.5 text-[11px] tracking-[0.1em] text-muted-foreground uppercase">{t(m.room)}</span>
       <span className="pe-3 text-[13px] font-medium tracking-[0.04em]">{normalized ?? "—"}</span>
       <Button disabled={!normalized} onClick={() => {
         if (normalized) void onCopy(normalized).then((ok) => { if (ok) setCopied(true) })
@@ -27,8 +30,8 @@ export function RoomCodeField({ code, onCopy }: { code: string; onCopy: (code: s
         focusVisible,
       )}>
         {copied
-          ? <span key="ok" className="inline-flex animate-[fade-in_160ms_ease] items-center gap-1.5 text-success"><Icon name="check" />Copied</span>
-          : <span key="copy" className="inline-flex items-center gap-1.5"><Icon name="copy" />Copy link</span>}
+          ? <span key="ok" className="inline-flex animate-[fade-in_160ms_ease] items-center gap-1.5 text-success"><Icon name="check" />{t(m.copied)}</span>
+          : <span key="copy" className="inline-flex items-center gap-1.5"><Icon name="copy" />{t(m.copy_link)}</span>}
       </Button>
     </div>
   )
@@ -79,7 +82,9 @@ type TopicFieldProps = {
   | ({ mode: "edit" } & Pick<FieldInputProps, "onValueChange" | "onBlur" | "onKeyDown" | "placeholder" | "disabled" | "ref">)
 )
 
-export function TopicField({ label = "Topic", value, meta, ...props }: TopicFieldProps) {
+export function TopicField({ label, value, meta, ...props }: TopicFieldProps) {
+  const t = useTranslate()
+  label ??= t(m.topic)
   const id = useId()
   const valueStyle = "block w-full truncate text-[17px] leading-[22px] font-medium tracking-[-0.01em]"
   const { mode } = props

@@ -57,3 +57,21 @@ test("preferences start with defaults and retain the device ID on reload", () =>
     }],
   })
 })
+
+test("locale preferences are additive and survive hydration", () => {
+  const storage = memoryStorage()
+  const prefs = createPrefs(storage)
+  const deviceId = prefs.getState().initialize()
+  prefs.getState().update({ name: "Ana", theme: "dark" })
+  const original = JSON.parse(storage.getItem(PREFS_KEY)!)
+
+  prefs.getState().update({ locale: "pt-BR" })
+  expect(JSON.parse(storage.getItem(PREFS_KEY)!)).toEqual({
+    ...original,
+    state: { ...original.state, locale: "pt-BR" },
+  })
+
+  const reloaded = createPrefs(storage)
+  expect(reloaded.getState().initialize()).toBe(deviceId)
+  expect(reloaded.getState()).toMatchObject({ name: "Ana", theme: "dark", locale: "pt-BR" })
+})

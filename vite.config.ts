@@ -1,5 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -20,6 +21,14 @@ export default defineConfig({
 		include: ["@base-ui/react/dialog", "@tanstack/react-hotkeys"],
 	},
 	plugins: [
+		paraglideVitePlugin({
+			project: "./project.inlang",
+			outdir: "./src/paraglide",
+			outputStructure: "locale-modules",
+			strategy: ["baseLocale"],
+			disableAsyncLocalStorage: true,
+			emitTsDeclarations: true,
+		}),
 		tailwindcss(),
 		tanstackStart({
 			serverFns: {

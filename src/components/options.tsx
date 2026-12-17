@@ -1,3 +1,5 @@
+import * as m from "../paraglide/messages.js"
+import { useTranslate } from "../i18n/messages"
 import { Radio } from "@base-ui/react/radio"
 import { Switch } from "@base-ui/react/switch"
 import { Toggle } from "@base-ui/react/toggle"
@@ -15,6 +17,7 @@ export function RoleOption({ role, description, icon, disabled }: {
   icon?: ReactNode
   disabled?: boolean
 }) {
+  const t = useTranslate()
   const voter = role === "Voter"
   return (
     <Radio.Root value={role} disabled={disabled} className={cn(
@@ -26,8 +29,8 @@ export function RoleOption({ role, description, icon, disabled }: {
         {icon ?? <Icon name={voter ? "spade" : "eye"} />}
       </span>
       <span className="flex flex-1 flex-col gap-[3px]">
-        <span className="text-sm font-semibold">{role}</span>
-        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{description ?? (voter ? "Vote on estimates this round." : "Follow the round without voting.")}</span>
+        <span className="text-sm font-semibold">{t(voter ? m.voter : m.spectator)}</span>
+        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{description ?? (voter ? t(m.role_voter_help) : t(m.role_spectator_help))}</span>
       </span>
       <span aria-hidden="true" className="mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] border-input group-data-checked:border-[4.5px] group-data-checked:border-primary group-data-checked:bg-primary-foreground" />
     </Radio.Root>
@@ -72,10 +75,11 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
   | { preview: true; onSelectedChange?: never }
   | { preview?: false; onSelectedChange: (selected: boolean) => void }
 )) {
+  const t = useTranslate()
   const card = cn("relative grid shrink-0 place-items-center rounded-lg border border-input bg-card font-medium tracking-[-0.03em] tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.05)]", voteSizes[size])
   if (preview) return <span className={card}>{value}</span>
   return (
-    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? `Vote ${value}`} aria-keyshortcuts={shortcut || undefined} className={cn(
+    <Toggle pressed={selected} onPressedChange={onSelectedChange} disabled={disabled} aria-label={label ?? t(m.vote_card, { value })} aria-keyshortcuts={shortcut || undefined} className={cn(
       card, "group cursor-pointer motion-safe:transition-[translate,scale,background-color,border-color,color,box-shadow] motion-safe:duration-160 motion-safe:ease-[cubic-bezier(.23,1,.32,1)] enabled:active:scale-95 motion-reduce:translate-none! motion-reduce:scale-none! enabled:hover:-translate-y-0.5 enabled:hover:border-muted-foreground disabled:cursor-default disabled:opacity-35",
       "data-pressed:-translate-y-1.5 data-pressed:border-primary data-pressed:bg-accent data-pressed:text-primary data-pressed:ring-3 data-pressed:ring-accent data-pressed:enabled:hover:-translate-y-1.5 data-pressed:enabled:hover:border-primary",
       subdued && "opacity-35 enabled:hover:opacity-100 focus-visible:opacity-100", focusVisible,
@@ -87,8 +91,7 @@ export function VoteKey({ value, shortcut, size = "lg", selected = false, disabl
 }
 
 export function AwayToggle({
-  checked, onCheckedChange, title = "Be right back",
-  description = "Let your team know you've stepped away. The round can continue without you.", disabled,
+  checked, onCheckedChange, title, description, disabled,
 }: {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
@@ -96,6 +99,9 @@ export function AwayToggle({
   description?: string
   disabled?: boolean
 }) {
+  const t = useTranslate()
+  title ??= t(m.be_right_back)
+  description ??= t(m.away_help)
   const id = useId()
   return (
     <label className={cn("inline-flex items-start gap-3", disabled ? "opacity-35" : "cursor-pointer")}>
