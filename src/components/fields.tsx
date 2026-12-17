@@ -75,7 +75,7 @@ type TopicFieldProps = {
   value: string
   meta?: string
 } & (
-  | { mode: "read"; href?: string }
+  | { mode: "read"; href?: string; actions?: ReactNode }
   | ({ mode: "edit" } & Pick<FieldInputProps, "onValueChange" | "onBlur" | "onKeyDown" | "placeholder" | "disabled" | "ref">)
 )
 
@@ -88,7 +88,10 @@ export function TopicField({ label = "Item em discussão", value, meta, ...props
       "flex min-h-[62px] w-full items-center gap-3.5 rounded-xl border border-input bg-card py-2.5 ps-3 pe-4",
       mode === "edit" && "border-primary ring-3 ring-accent",
     )}>
-      <span className="grid size-[38px] shrink-0 place-items-center rounded-md bg-accent text-lg text-primary"><Icon name="link" /></span>
+      <span className={cn(
+        "grid size-[38px] shrink-0 place-items-center rounded-md bg-accent text-lg text-primary",
+        mode === "read" && props.actions && "max-[400px]:hidden",
+      )}><Icon name="link" /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {mode === "edit" ? (
           <>
@@ -106,6 +109,7 @@ export function TopicField({ label = "Item em discussão", value, meta, ...props
         )}
       </div>
       {meta && <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>}
+      {mode === "read" && props.actions}
     </div>
   )
 }

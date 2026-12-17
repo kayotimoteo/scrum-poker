@@ -40,7 +40,7 @@ test("recria a Sala vazia com os dados compartilhados e uma Rodada aberta", () =
   }, inicio)).toThrow("Código da sala inválido")
 })
 
-test("só Espectadores podem revelar ou trocar o Baralho e só Votantes podem votar", () => {
+test("só Espectadores podem revelar, trocar o Baralho ou editar o Item e só Votantes podem votar", () => {
   let sala = salaInicial()
   sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
   sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Espectador" })
@@ -56,8 +56,9 @@ test("só Espectadores podem revelar ou trocar o Baralho e só Votantes podem vo
   sala = agir(sala, "a", { tipo: "votar", voto: 8 })
   const rodada = sala.rodada
   sala = agir(sala, "a", { tipo: "trocarBaralho", baralho: 13 })
+  sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "Outro item" })
   sala = agir(sala, "a", { tipo: "revelar" })
-  expect(sala).toMatchObject({ baralho: 8, rodada, historico: [] })
+  expect(sala).toMatchObject({ baralho: 8, rodada, historico: [], itemEmDiscussao: "https://example.com/item" })
   expect(sala.participantes[0].voto).toBe(8)
   sala = agir(sala, "b", { tipo: "revelar" })
   sala = agir(sala, "a", { tipo: "desfazerVoto" })
@@ -91,7 +92,7 @@ test("Nova rodada e troca de Baralho descartam comandos da Rodada anterior", () 
   sala = agir(sala, "c", { tipo: "revelar" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "novaRodada" }, rodadaAnterior)
   sala = agir(sala, "c", { tipo: "trocarBaralho", baralho: 100 }, rodadaAnterior)
-  sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "antigo" }, rodadaAnterior)
+  sala = agir(sala, "c", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "antigo" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "renomear", nome: "Ana Maria" }, rodadaAnterior)
   sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Votante" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "alternarJaVolto" }, rodadaAnterior)
@@ -278,7 +279,7 @@ test("revelar guarda a Rodada no Histórico, do mais recente para o mais antigo"
   sala = agir(sala, "e", { tipo: "revelar" })
   expect(sala.historico).toHaveLength(1)
 
-  sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "Segundo" })
+  sala = agir(sala, "e", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "Segundo" })
   sala = agir(sala, "a", { tipo: "novaRodada" })
   sala = agir(sala, "a", { tipo: "votar", voto: 2 })
   sala = agir(sala, "b", { tipo: "votar", voto: 2 })

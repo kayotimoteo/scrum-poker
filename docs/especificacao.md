@@ -22,7 +22,7 @@ Decisões de produto e de stack para a reescrita na branch `rewrite`. Os termos 
 
 Estas mudanças foram decididas depois que o canvas foi desenhado. **Elas precisam ser desenhadas no Doop antes de serem implementadas**, para que o canvas continue sendo a fonte da verdade:
 
-1. **Permissões iguais para todos.** O Votante também revela (R), abre Nova rodada (N), troca o Item em discussão e troca o Baralho. Por isso o aviso "Aguardando <quem conduz> abrir a próxima rodada" do B4b sai, e entram os botões. O papel só decide se a pessoa vota.
+1. **Permissões por papel.** O Espectador pode revelar (R), editar o Item em discussão (T) e trocar o Baralho. Qualquer Participante pode abrir Nova rodada (N) e copiar ou abrir o link do item quando houver um.
 2. **Nomes dos papéis:** "Votante" e "Espectador". Os textos "Quem conduz", "Conduzir" e "Você está assistindo" passam a usar "Espectador".
 3. **Código da sala com 6 caracteres** (o canvas mostra 10).
 4. **Estado Desconectado** no ParticipantTile e no MemberRow, e a ação **Remover da sala**.
@@ -91,7 +91,7 @@ Os atalhos ficam desligados enquanto o foco está num campo de texto. As teclas 
 | `A` | Já volto |
 | `R` | Revelar (Espectador) |
 | `N` | Nova rodada |
-| `T` | focar o Item em discussão |
+| `T` | editar o Item em discussão (Espectador) |
 | `M` | mudo |
 | `?` | folha de atalhos |
 

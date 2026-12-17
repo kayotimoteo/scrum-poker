@@ -16,6 +16,9 @@ export interface OpcoesConexaoSala {
   onSalaExpirada?: () => void
 }
 
+/** Quanto esperar o pong ao voltar para a aba antes de dar a conexão por morta. */
+const PRAZO_CONFERENCIA_MS = 3_000
+
 function abrirWebSocket(caminho: string): WebSocket {
   return new WebSocket(new URL(caminho, location.origin.replace(/^http/, "ws")))
 }
@@ -40,6 +43,7 @@ export function conectar(
   const consulta = new URLSearchParams({ aparelho: aparelhoId })
   const caminho = `/api/salas/${encodeURIComponent(codigo)}/eventos?${consulta}`
   let socket: SocketSala | undefined
+  let socketAberto = false
   let cancelarPrazo: (() => void) | undefined
   let cancelarPulso: (() => void) | undefined
   let status: StatusConexaoSala | undefined
@@ -58,6 +62,7 @@ export function conectar(
     cancelarPulso = undefined
     const anterior = socket
     socket = undefined
+    socketAberto = false
     try {
       anterior?.close()
     } catch {
@@ -110,7 +115,10 @@ export function conectar(
     const atual = criarSocket(caminho)
     socket = atual
     atual.addEventListener("open", () => {
-      if (socket === atual) pulsar(atual)
+      if (socket === atual) {
+        socketAberto = true
+        pulsar(atual)
+      }
     })
     atual.addEventListener("message", (evento) => {
       if (socket !== atual || !(evento instanceof MessageEvent) || typeof evento.data !== "string") return
@@ -136,8 +144,24 @@ export function conectar(
     abrir()
   }
 
+  /**
+   * Ao voltar para a aba, a conexão costuma estar viva: pergunta antes de derrubar.
+   * Sem pong em pouco tempo, o socket morreu enquanto a aba dormia e aí reconecta.
+   */
+  function conferir() {
+    const atual = socket
+    if (fechada || !atual || !socketAberto) return reconectar()
+    try {
+      atual.send("ping")
+    } catch {
+      return reconectar()
+    }
+    cancelarPrazo?.()
+    cancelarPrazo = agendar(PRAZO_CONFERENCIA_MS, reconectar)
+  }
+
   function aoMudarVisibilidade() {
-    if (documento.visibilityState === "visible") reconectar()
+    if (documento.visibilityState === "visible") conferir()
   }
 
   function aoMostrarPagina(evento: PageTransitionEvent) {

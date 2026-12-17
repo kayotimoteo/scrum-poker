@@ -1,5 +1,6 @@
 import { Toast } from "@base-ui/react/toast"
 import type { ReactNode } from "react"
+import { cn } from "../lib/utils"
 import { Icon } from "./icon"
 
 /**
@@ -12,6 +13,15 @@ type TipoAviso = "sucesso" | "erro"
 
 export function avisar(tipo: TipoAviso, title: string, description?: string) {
   avisos.add({ type: tipo, title, description, priority: tipo === "erro" ? "high" : "low", timeout: tipo === "erro" ? 6000 : 3500 })
+}
+
+/**
+ * Aviso de um estado que dura (ex.: reconectando): fica na tela até a função devolvida ser chamada.
+ * Mora no rodapé, por cima da página, para não empurrar o conteúdo quando aparece e some.
+ */
+export function avisarEnquanto(title: string, description?: string) {
+  const id = avisos.add({ type: "andamento", title, description, priority: "low", timeout: 0 })
+  return () => avisos.close(id)
 }
 
 export function Avisos({ children }: { children: ReactNode }) {
@@ -42,8 +52,7 @@ function ListaAvisos() {
   return toasts.map((toast) => (
     <Toast.Root key={toast.id} toast={toast} swipeDirection="down" className={raizAviso}>
       <Toast.Content className="flex items-start gap-2.5">
-        <Icon name={toast.type === "erro" ? "warning" : "check"} weight="fill"
-          className={toast.type === "erro" ? "mt-px size-[18px] shrink-0 text-destructive" : "mt-px size-[18px] shrink-0 text-success"} />
+        <IconeAviso tipo={toast.type} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <Toast.Title className="text-sm font-medium" />
           <Toast.Description className="text-[13px] leading-[18px] text-muted-foreground" />
@@ -51,4 +60,12 @@ function ListaAvisos() {
       </Toast.Content>
     </Toast.Root>
   ))
+}
+
+function IconeAviso({ tipo }: { tipo?: string }) {
+  if (tipo === "andamento") return <span aria-hidden="true" className="mt-px flex size-[18px] shrink-0 items-center justify-center">
+    <span className="size-2 animate-led rounded-full bg-warning motion-reduce:animate-none" />
+  </span>
+  return <Icon name={tipo === "erro" ? "warning" : "check"} weight="fill"
+    className={cn("mt-px size-[18px] shrink-0", tipo === "erro" ? "text-destructive" : "text-success")} />
 }

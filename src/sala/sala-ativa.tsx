@@ -3,7 +3,7 @@ import { useForm, useStore } from "@tanstack/react-form"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { ActionButton, AppHeader, avisar, ConsensusScale, Grade, Icon, InputField, Kbd, MemberRow, Metric, ParticipantTile, RadioGroup, RoleOption, RoomCodeField, SegmentOption, StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress } from "../components"
+import { ActionButton, AppHeader, avisar, avisarEnquanto, ConsensusScale, Grade, Icon, InputField, Kbd, MemberRow, Metric, ParticipantTile, RadioGroup, RoleOption, RoomCodeField, SegmentOption, StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress } from "../components"
 import { ThemeButton } from "../components/theme-button"
 import { BARALHOS, cartasDoBaralho, type Baralho, type Voto } from "../domain/codigo-baralho"
 import type { Papel } from "../domain/sala"
@@ -33,7 +33,7 @@ const atalhos = [
   ["A", "Já volto"],
   ["R", "Revelar"],
   ["N", "Nova rodada"],
-  ["T", "Focar o Item em discussão"],
+  ["T", "Editar o Item em discussão"],
   ["H", "Histórico de rodadas"],
   ["M", "Mudo"],
   ["?", "Folha de atalhos"],
@@ -72,6 +72,13 @@ function useMovimentoRodada(snapshot: SnapshotSala) {
 export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: ParticipanteSala }) {
   const enviar = useRoom((estado) => estado.enviar)
   const status = useRoom((estado) => estado.status)
+  // Quedas curtas não piscam aviso: só avisa se a reconexão passar de um instante.
+  useEffect(() => {
+    if (status !== "reconectando") return
+    let fechar: (() => void) | undefined
+    const espera = setTimeout(() => { fechar = avisarEnquanto("Reconectando…", "A sala volta sozinha assim que a conexão voltar.") }, 800)
+    return () => { clearTimeout(espera); fechar?.() }
+  }, [status])
   const votoOtimista = useRoom((estado) => estado.votoOtimista)
   const mudo = usePrefs((estado) => estado.mudo)
   const [painel, setPainel] = useState<"atalhos" | "perfil" | "participantes" | "historico" | "baralho" | null>(null)
@@ -93,7 +100,9 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
   const foraDaCurva = votantes.filter((p) => resultado?.consenso?.foraDaCurva.includes(p.aparelhoId))
   const marcaPropria = marcaResultado(resultado?.consenso ?? null, eu.aparelhoId)
   const votante = eu.papel === "Votante"
-  const podeRevelar = !votante && !rodada.revelada
+  if (votante && item !== null) setItem(null)
+  const exibeRevelar = !votante && !rodada.revelada
+  const podeRevelar = exibeRevelar && votaram > 0
   const podeVotar = votante && !rodada.revelada && !eu.jaVolto
   const alternarMudo = () => {
     prefs.getState().atualizar({ mudo: !mudo })
@@ -104,7 +113,9 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
   const desfazer = () => void enviar({ tipo: "desfazerVoto" })
   const duvida = () => void enviar({ tipo: "alternarTenhoDuvida" })
   const jaVolto = () => void enviar({ tipo: "alternarJaVolto" })
-  const editar = () => setItem(itemEmDiscussao)
+  const editar = () => {
+    if (!votante) setItem(itemEmDiscussao)
+  }
   const votar = (carta: Voto) => {
     void enviar({ tipo: "votar", voto: carta })
     void tocarSomDaSala("meu-voto")
@@ -121,7 +132,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
     { hotkey: "A", callback: jaVolto, options: { enabled: votante } },
     { hotkey: "R", callback: revelar, options: { enabled: podeRevelar } },
     { hotkey: "N", callback: novaRodada },
-    { hotkey: "T", callback: editar },
+    { hotkey: "T", callback: editar, options: { enabled: !votante } },
     { hotkey: "M", callback: alternarMudo },
     { hotkey: "H", callback: () => setPainel("historico") },
     { hotkey: "?", callback: () => setPainel("atalhos") },
@@ -129,7 +140,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
 
   function salvarItem() {
     setItem(null)
-    if (item !== null && item.trim() !== itemEmDiscussao) {
+    if (!votante && item !== null && item.trim() !== itemEmDiscussao) {
       void enviar({ tipo: "trocarItemEmDiscussao", itemEmDiscussao: item.trim() })
     }
   }
@@ -143,11 +154,20 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
 
   const sair = () => void enviar({ tipo: "sair" })
 
-  const href = /^https?:\/\//i.test(itemEmDiscussao) ? itemEmDiscussao : undefined
+  const href = /^https?:\/\//i.test(itemEmDiscussao) && URL.canParse(itemEmDiscussao) ? itemEmDiscussao : undefined
+  async function copiarLinkDoItem(link: string) {
+    try {
+      await navigator.clipboard.writeText(link)
+      avisar("sucesso", "Link do item copiado")
+    } catch {
+      avisar("erro", "Não foi possível copiar o link do item")
+    }
+  }
   const situacao = rodada.revelada ? "Cartas reveladas" : "Votação aberta"
   const progresso = <VoteProgress count={votaram} total={votantes.length}
     pct={!rodada.revelada && emJaVolto.length ? `${emJaVolto.length} já volta` : undefined} />
-  const botaoRevelar = podeRevelar && <ActionButton className="w-full" size="lg" label="Revelar" kbd="R" icon={<Icon name="eye" />} onClick={revelar} />
+  const botaoRevelar = exibeRevelar && <ActionButton className="w-full" size="lg" label="Revelar" kbd="R"
+    icon={<Icon name="eye" />} disabled={!podeRevelar} onClick={revelar} />
   const pendentes = snapshot.pendentes.length
   const avisoRevelar = snapshot.avisoRevelacao && <p className={cn(ajuda, "text-warning")} role="status">
     {pendentes > 0 && `Há ${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}. `}
@@ -179,7 +199,6 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
     <motion.main className={cn("grid gap-4 px-7 pt-6 pb-8 max-[760px]:gap-3.5 max-[760px]:px-4 max-[760px]:pt-[18px] max-[760px]:pb-6", votando && "max-[760px]:pb-[180px]")}
       initial={reduzirMovimento ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={entrada} transition={{ duration: reduzirMovimento ? 0.2 : 0.26, ease: easeOut }}>
-      {status === "reconectando" && <StatusPill tone="reconnecting" />}
       <div className="hidden gap-1.5 max-[760px]:grid">
         <span className="font-mono text-[11px] text-muted-foreground">SALA {codigo}</span>
         <div className="flex items-center justify-between gap-2.5 [&>div]:shrink-0">
@@ -189,17 +208,25 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
       </div>
       <div className={cn("grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[760px]:grid-cols-1 max-[760px]:gap-3.5 min-[761px]:max-[1100px]:grid-cols-[minmax(0,1fr)_290px]")}>
         <div className="grid min-w-0 gap-3">
-          <div className={cn("relative", item === null && "[&>div]:pe-[94px]", item === null && abertaNoCelular && soDesktop)}>
-            {item === null
-              ? <TopicField mode="read" value={itemEmDiscussao || "Adicionar item"} href={href} />
-              : <TopicField mode="edit" value={item} ref={campo} onValueChange={setItem}
-                placeholder="Cole um link ou escreva o nome" onBlur={salvarItem}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setItem(null)
-                  if (event.key === "Enter") salvarItem()
-                }} />}
-            {item === null && <ActionButton className="absolute top-1/2 right-3 -translate-y-1/2" size="sm" tone="ghost" label="Editar" kbd="T" onClick={editar} aria-label="Editar Item em discussão" />}
-          </div>
+          {item === null
+            ? <TopicField mode="read" value={itemEmDiscussao || (votante ? "Sem item" : "Adicionar item")} href={href}
+              actions={(href || !votante) && <div className="flex shrink-0 items-center gap-1">
+                {href && <>
+                  <ActionButton size="icon" tone="ghost" aria-label="Copiar link do item" title="Copiar link do item"
+                    icon={<Icon name="copy" />} onClick={() => void copiarLinkDoItem(href)} />
+                  <ActionButton size="icon" tone="ghost" aria-label="Abrir link do item em nova aba" title="Abrir link em nova aba"
+                    icon={<Icon name="arrow-square-out" />} nativeButton={false}
+                    render={<a href={href} target="_blank" rel="noopener noreferrer" />} />
+                </>}
+                {!votante && <ActionButton className="max-[760px]:[&_kbd]:hidden" size="sm" tone="ghost"
+                  label="Editar" kbd="T" onClick={editar} aria-label="Editar Item em discussão" />}
+              </div>} />
+            : <TopicField mode="edit" value={item} ref={campo} onValueChange={setItem}
+              placeholder="Cole um link ou escreva o nome" onBlur={salvarItem}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setItem(null)
+                if (event.key === "Enter") salvarItem()
+              }} />}
           {resultado && <ResultadoSala key={`resultado-${rodada.id}`} snapshot={snapshot} resultado={resultado}
             atraso={reduzirMovimento ? null : movimento.resultado} />}
           <motion.div key={`cartas-${rodada.id}`} className={cn("grid grid-cols-3 gap-3 max-[1100px]:grid-cols-2", !rodada.revelada && soDesktop)}
@@ -230,10 +257,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
                 voteFeedback={p.aparelhoId === eu.aparelhoId ? voto : null} />)}
             </div>
             {avisoRevelar}
-            <div className="flex gap-2">
-              {botaoRevelar}
-              <ActionButton tone="secondary" size="lg" label="Editar item" onClick={editar} />
-            </div>
+            {botaoRevelar}
           </div>}
           {votando && <section className={cn(superficie, "mt-3 px-7 pt-6 pb-7",
             "max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:bottom-0 max-[760px]:z-5 max-[760px]:m-0 max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:border-t max-[760px]:border-input",
@@ -350,7 +374,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
             <p className={ajuda} id="sala-baralho-ajuda">Trocar o Baralho abre uma nova rodada e zera os votos.</p>
           </>}
           {painel === "atalhos" && <dl>
-            {atalhos.filter(([tecla]) => tecla !== "R" || !votante).map(([tecla, acao]) =>
+            {atalhos.filter(([tecla]) => !votante || (tecla !== "R" && tecla !== "T")).map(([tecla, acao]) =>
               <div key={tecla} className="grid grid-cols-[52px_1fr] items-baseline gap-2.5 py-1.5 text-sm"><dt><Kbd>{tecla}</Kbd></dt><dd>{acao}</dd></div>,
             )}
           </dl>}

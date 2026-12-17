@@ -13,7 +13,7 @@ Os 6 caracteres que identificam uma **Sala** e formam o link de convite. Não di
 _Avoid_: room id, token
 
 **Participante**:
-Qualquer pessoa presente numa **Sala**, seja **Votante** ou **Espectador**. Todo Participante pode **Revelar**, abrir **Nova rodada**, trocar o **Item em discussão** e o **Baralho**, e trocar o próprio papel.
+Qualquer pessoa presente numa **Sala**, seja **Votante** ou **Espectador**. Todo Participante pode abrir **Nova rodada** e trocar o próprio papel.
 _Avoid_: usuário, user, membro, jogador
 
 **Votante**:
@@ -21,7 +21,7 @@ O **Participante** que escolhe uma carta na **Rodada**.
 _Avoid_: player, participante (no sentido de quem vota)
 
 **Espectador**:
-O **Participante** que não vota. Não tem nenhuma permissão a mais que o **Votante**: a única diferença entre os papéis é votar.
+O **Participante** que pode **Revelar**, editar o **Item em discussão** e trocar o **Baralho**.
 _Avoid_: quem conduz, facilitador, SM/PO, spectator
 
 ## Rodada

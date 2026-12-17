@@ -82,13 +82,35 @@ test("reconecta após 35 s sem pong, mesmo quando chegam snapshots", () => {
   fechar()
 })
 
-test("retoma imediatamente ao ficar visível, voltar à rede ou sair do bfcache", () => {
+test("ao ficar visível, confere a conexão com ping e só reconecta se o pong não vier", () => {
+  const { fontes, estados, documento, avancar } = preparar()
+  fontes[0]!.dispatchEvent(new Event("open"))
+  fontes[0]!.emitir("snapshot")
+  documento.visibilityState = "visible"
+  documento.dispatchEvent(new Event("visibilitychange"))
+  expect(fontes[0]!.enviados).toEqual(["ping"])
+  fontes[0]!.pong()
+  avancar(3_000)
+  expect(fontes).toHaveLength(1)
+  expect(estados.at(-1)).toBe("conectado")
+
+  documento.dispatchEvent(new Event("visibilitychange"))
+  avancar(2_999)
+  expect(fontes).toHaveLength(1)
+  expect(estados.at(-1)).toBe("conectado")
+  avancar(1)
+  expect(fontes).toHaveLength(2)
+  expect(estados.at(-1)).toBe("reconectando")
+})
+
+test("retoma imediatamente ao voltar à rede ou sair do bfcache", () => {
   const { fontes, janela, documento, fechar, avancar } = preparar()
   documento.dispatchEvent(new Event("visibilitychange"))
   janela.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }))
   expect(fontes).toHaveLength(1)
   documento.visibilityState = "visible"
   documento.dispatchEvent(new Event("visibilitychange"))
+  avancar(3_000)
   expect(fontes).toHaveLength(2)
   janela.dispatchEvent(new Event("online"))
   expect(fontes).toHaveLength(3)

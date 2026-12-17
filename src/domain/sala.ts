@@ -165,7 +165,7 @@ function executar(sala: Sala, acao: AcaoSala, participante: Participante, agora:
     case "novaRodada":
       return abrirRodada(sala, acao.id, sala.baralho)
     case "trocarItemEmDiscussao":
-      return { ...sala, itemEmDiscussao: acao.itemEmDiscussao }
+      return votante ? sala : { ...sala, itemEmDiscussao: acao.itemEmDiscussao }
     case "trocarBaralho":
       return votante || acao.baralho === sala.baralho ? sala : abrirRodada(sala, acao.id, acao.baralho)
   }

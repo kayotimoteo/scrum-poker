@@ -9,7 +9,6 @@ export default {
     },
     entrypoint: "./src/server.ts",
     exports: {
-      // Uma instância por Sala. SQLite é o único armazenamento do plano Free.
       SalaDurable: { type: "durable-object", storage: "sqlite" },
     },
   },
