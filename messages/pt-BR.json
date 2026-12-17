@@ -77,6 +77,8 @@
   "toggle_theme": "Alternar tema",
   "has_question": "Tenho dúvida",
   "be_right_back": "Já volto",
+  "has_question_hint": "Sinalize ao time que você tem uma dúvida antes de confirmar seu voto.",
+  "be_right_back_hint": "Ausente por um instante. Você não conta como pendente e o time não espera seu voto.",
   "muted": "Mudo",
   "room": "Sala",
   "copied": "Copiado",

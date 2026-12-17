@@ -4,6 +4,7 @@ import * as m from "../paraglide/messages.js"
 import { useTranslate } from "../i18n/messages"
 import { Button } from "@base-ui/react/button"
 import { Toggle } from "@base-ui/react/toggle"
+import { Tooltip } from "@base-ui/react/tooltip"
 import type { ComponentProps, ReactNode } from "react"
 import { cn } from "../lib/utils"
 import { Icon } from "./icon"
@@ -80,9 +81,9 @@ export function ActionButton({ tone = "primary", size = "md", label, icon, kbd, 
 }
 
 const toggleKinds = {
-  hasQuestion: { label: m.has_question, kbd: "D", icon: "question" },
-  away: { label: m.be_right_back, kbd: "A", icon: "coffee" },
-  mute: { label: m.muted, kbd: "M", icon: "speaker" },
+  hasQuestion: { label: m.has_question, kbd: "D", icon: "question", hint: m.has_question_hint },
+  away: { label: m.be_right_back, kbd: "A", icon: "coffee", hint: m.be_right_back_hint },
+  mute: { label: m.muted, kbd: "M", icon: "speaker", hint: null },
 } as const
 
 type StatusToggleProps = {
@@ -98,7 +99,7 @@ export function StatusToggle({ kind = "hasQuestion", pressed, onPressedChange, l
   const t = useTranslate()
   const defaults = toggleKinds[kind]
   const shortcut = kbd ?? defaults.kbd
-  return (
+  const toggle = (
     <Toggle pressed={pressed} onPressedChange={onPressedChange} disabled={disabled} aria-label={typeof label === "string" ? label : t(defaults.label)} className={cn(
       "inline-flex h-[34px] cursor-pointer items-center gap-2 rounded-full border border-input bg-card ps-3 pe-2 text-[13px] font-medium whitespace-nowrap enabled:hover:bg-secondary disabled:cursor-default disabled:opacity-35",
       "data-pressed:border-primary/45 data-pressed:bg-accent data-pressed:text-primary data-pressed:enabled:hover:bg-accent",
@@ -109,6 +110,22 @@ export function StatusToggle({ kind = "hasQuestion", pressed, onPressedChange, l
       {label ?? t(defaults.label)}
       {shortcut && <Kbd className={cn("h-[18px] min-w-[18px] border-b bg-transparent px-1 text-[10px] font-normal", pressed && "border-primary/35 text-primary")}>{shortcut}</Kbd>}
     </Toggle>
+  )
+  if (!defaults.hint) return toggle
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger delay={400} render={toggle} />
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="top" sideOffset={8} className="z-50">
+          <Tooltip.Popup className={cn(
+            "max-w-[260px] rounded-md border border-input bg-popover px-2.5 py-1.5 text-[12.5px] leading-[1.4] text-popover-foreground shadow-md",
+            "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:scale-none!",
+          )}>
+            {t(defaults.hint)}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   )
 }
 

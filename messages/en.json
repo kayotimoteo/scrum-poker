@@ -77,6 +77,8 @@
   "toggle_theme": "Toggle theme",
   "has_question": "I have a question",
   "be_right_back": "Be right back",
+  "has_question_hint": "Let the team know you have a question before you confirm your vote.",
+  "be_right_back_hint": "Step away for a moment. You won't count as pending, and the team won't wait for your vote.",
   "muted": "Muted",
   "room": "Room",
   "copied": "Copied",

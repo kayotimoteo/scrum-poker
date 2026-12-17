@@ -18,7 +18,7 @@ _Avoid_ “room ID” and “token.”
 
 **Participant**
 
-Anyone in the room, including voters and spectators. Every participant can start a new round or change their own role.
+Anyone in the room, including voters and spectators. Every participant can change their own role. Only spectators can start a new round.
 
 **Voter**
 
@@ -64,7 +64,7 @@ A connected voter who is present and has yet to vote, or who has a question. Awa
 
 **I have a question**
 
-A voter signals that they want to speak before voting or before the next round.
+A voter signals that they want to speak before voting. Available only while voting is open.
 
 **Be right back**
 

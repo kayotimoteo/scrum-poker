@@ -153,7 +153,7 @@ function execute(room: Room, action: RoomAction, participant: Participant, now: 
         ? updateParticipant(room, { ...participant, vote: null })
         : room
     case "toggleQuestion":
-      return voter
+      return votingOpen
         ? updateParticipant(room, { ...participant, hasQuestion: !participant.hasQuestion })
         : room
     case "toggleAway":
@@ -163,7 +163,7 @@ function execute(room: Room, action: RoomAction, participant: Participant, now: 
     case "reveal":
       return voter || room.round.revealed ? room : revealRound(room, now)
     case "newRound":
-      return openRound(room, action.id, room.deck)
+      return voter ? room : openRound(room, action.id, room.deck)
     case "changeTopic":
       return voter ? room : { ...room, topic: action.topic }
     case "changeDeck":

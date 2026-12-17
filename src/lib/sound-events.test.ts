@@ -68,6 +68,6 @@ test("plays the correct reveal sound once and detects new rounds and deck change
   const revealed = act(matching, "Eva", { kind: "reveal" })
   expect(sounds(matching, revealed)).toEqual(["unanimity"])
   expect(sounds(revealed, revealed)).toEqual([])
-  expect(sounds(revealed, act(revealed, self, { kind: "newRound" }))).toEqual(["new-round"])
+  expect(sounds(revealed, act(revealed, "Eva", { kind: "newRound" }))).toEqual(["new-round"])
   expect(sounds(matching, act(matching, "Eva", { kind: "changeDeck", deck: 20 }))).toEqual(["new-round"])
 })

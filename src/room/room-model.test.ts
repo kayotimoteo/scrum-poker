@@ -48,7 +48,7 @@ test("retains the confirmed vote and the result marks calculated by the domain",
   expect(resultMark(consensus, "Ana")).toBe("consensus")
   expect(resultMark(consensus, "Caio")).toBe("outlier")
   expect(resultMark(consensus, "Duda")).toBe("none")
-  const tied = act(room, "Duda", { kind: "newRound" })
+  const tied = act(room, "Eva", { kind: "newRound" })
   const first = act(tied, "Ana", { kind: "vote", vote: 3 })
   const second = act(first, "Bia", { kind: "vote", vote: 8 })
   const revealed = projectRoom(act(second, "Eva", { kind: "reveal" }), "Ana", 1)

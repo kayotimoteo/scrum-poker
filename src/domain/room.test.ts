@@ -40,7 +40,7 @@ test("recreates an empty room with the shared data and an open round", () => {
   }, start)).toThrow("Invalid room code")
 })
 
-test("restricts revealing, changing the deck, and editing the topic to spectators and voting to voters", () => {
+test("restricts revealing, new rounds, changing the deck, and editing the topic to spectators and voting to voters", () => {
   let room = initialRoom()
   room = act(room, "a", { kind: "join", name: "Ana", role: "Voter" })
   room = act(room, "b", { kind: "join", name: "Bia", role: "Spectator" })
@@ -62,9 +62,12 @@ test("restricts revealing, changing the deck, and editing the topic to spectator
   expect(room.participants[0].vote).toBe(8)
   room = act(room, "b", { kind: "reveal" })
   room = act(room, "a", { kind: "clearVote" })
+  room = act(room, "a", { kind: "toggleQuestion" })
+  room = act(room, "a", { kind: "newRound" })
   room = act(room, "a", { kind: "vote", vote: 1 })
   expect(room.round.revealed).toBe(true)
   expect(room.participants.map(({ vote }) => vote)).toEqual([8, null, null])
+  expect(room.participants[0].hasQuestion).toBe(false)
 })
 
 test("starting a new round or changing the deck discards commands from the previous round", () => {
@@ -75,7 +78,7 @@ test("starting a new round or changing the deck discards commands from the previ
   room = act(room, "a", { kind: "toggleQuestion" })
   room = act(room, "a", { kind: "toggleAway" })
   room = act(room, "c", { kind: "reveal" })
-  room = act(room, "a", { kind: "newRound" })
+  room = act(room, "c", { kind: "newRound" })
   expect(room.round.id).not.toBe("initial-round")
   expect(room.round.revealed).toBe(false)
   expect(room.participants[0]).toMatchObject({ vote: null, hasQuestion: false, away: true })
@@ -90,7 +93,7 @@ test("starting a new round or changing the deck discards commands from the previ
   room = act(room, "a", { kind: "clearVote" }, previousRound)
   room = act(room, "a", { kind: "toggleQuestion" }, previousRound)
   room = act(room, "c", { kind: "reveal" }, previousRound)
-  room = act(room, "a", { kind: "newRound" }, previousRound)
+  room = act(room, "c", { kind: "newRound" }, previousRound)
   room = act(room, "c", { kind: "changeDeck", deck: 100 }, previousRound)
   room = act(room, "c", { kind: "changeTopic", topic: "old" }, previousRound)
   room = act(room, "a", { kind: "rename", name: "Ana Maria" }, previousRound)
@@ -250,18 +253,18 @@ test("projects distinct results for no votes, a tie, and unanimity", () => {
     consensus: null,
     unanimity: false,
   })
-  room = act(room, "a", { kind: "newRound" })
+  room = act(room, "e", { kind: "newRound" })
   room = act(room, "a", { kind: "vote", vote: 8 })
   room = act(room, "e", { kind: "reveal" })
   expect(projectRoom(room, null, room.lastActionAt).result?.unanimity).toBe(false)
-  room = act(room, "a", { kind: "newRound" })
+  room = act(room, "e", { kind: "newRound" })
   room = act(room, "a", { kind: "vote", vote: 8 })
   room = act(room, "b", { kind: "vote", vote: 3 })
   room = act(room, "e", { kind: "reveal" })
   expect(projectRoom(room, null, room.lastActionAt).result).toMatchObject({
     consensus: null, unanimity: false,
   })
-  room = act(room, "a", { kind: "newRound" })
+  room = act(room, "e", { kind: "newRound" })
   room = act(room, "a", { kind: "vote", vote: 8 })
   room = act(room, "b", { kind: "vote", vote: 8 })
   room = act(room, "e", { kind: "reveal" })
@@ -280,7 +283,7 @@ test("revealing adds the round to history in newest-first order", () => {
   expect(room.history).toHaveLength(1)
 
   room = act(room, "e", { kind: "changeTopic", topic: "Segundo" })
-  room = act(room, "a", { kind: "newRound" })
+  room = act(room, "e", { kind: "newRound" })
   room = act(room, "a", { kind: "vote", vote: 2 })
   room = act(room, "b", { kind: "vote", vote: 2 })
   room = act(room, "e", { kind: "reveal" })

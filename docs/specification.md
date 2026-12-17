@@ -22,7 +22,7 @@ The [Doop canvas](https://doop.ktj.app/c/XuhDH-jmx9) defines the layout, spacing
 
 These decisions came after the canvas design. Update the Doop designs before implementing these changes so the canvas stays current.
 
-1. **Role permissions.** Spectators can reveal (R), edit the topic (T), and change the deck. Any participant can start a new round (N), copy a topic link, or open it.
+1. **Role permissions.** Spectators can reveal (R), start a new round (N), edit the topic (T), and change the deck. Any participant can copy a topic link or open it. Voters can mark “I have a question” only while voting is open; after the reveal they keep only “Be right back.”
 2. **Role names.** Use “Voter” and “Spectator.” Use “Spectator” wherever the canvas refers to leading or watching a round.
 3. **Room codes.** Use six characters. The canvas shows ten.
 4. **Disconnected status.** Show it on ParticipantTile and MemberRow. Include “Remove from room.”

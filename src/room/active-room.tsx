@@ -134,10 +134,10 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
   useHotkeys(panel || leaving ? [] : [
     ...cards.map(({ vote: card, shortcut }) => ({ hotkey: shortcut, callback: () => castVote(card), options: { enabled: canVote } })),
     { hotkey: "Escape", callback: clearVote, options: { enabled: voter && !round.revealed && vote !== null } },
-    { hotkey: "D", callback: toggleQuestion, options: { enabled: voter } },
+    { hotkey: "D", callback: toggleQuestion, options: { enabled: voter && !round.revealed } },
     { hotkey: "A", callback: away, options: { enabled: voter } },
     { hotkey: "R", callback: reveal, options: { enabled: canReveal } },
-    { hotkey: "N", callback: newRound },
+    { hotkey: "N", callback: newRound, options: { enabled: !voter } },
     { hotkey: "T", callback: editTopic, options: { enabled: !voter } },
     { hotkey: "M", callback: toggleMute },
     { hotkey: "H", callback: () => setPanel("history") },
@@ -180,7 +180,7 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
     {questions.length > 0 && t(m.question_pending)}
   </p>
   const voteControls = <div className="flex gap-2 max-[760px]:gap-1.5 max-[760px]:[&_button]:gap-[5px] max-[760px]:[&_button]:px-2 max-[760px]:[&_button]:text-[12px] max-[760px]:[&_kbd]:hidden">
-    <StatusToggle label={<><span className={desktopOnly}>{t(m.has_question)}</span><span className="hidden max-[760px]:inline">{t(m.question_short)}</span></>} pressed={self.hasQuestion} onPressedChange={toggleQuestion} />
+    {!round.revealed && <StatusToggle label={<><span className={desktopOnly}>{t(m.has_question)}</span><span className="hidden max-[760px]:inline">{t(m.question_short)}</span></>} pressed={self.hasQuestion} onPressedChange={toggleQuestion} />}
     <StatusToggle kind="away" pressed={self.away} onPressedChange={away} />
   </div>
   const displayStatus = (p: RoomParticipant) => participantStatus(p, p.deviceId === self.deviceId ? vote !== null : p.voted)
@@ -312,8 +312,10 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
                 {t(outliers.length === 1 ? m.outlier_one : m.outlier_many, { names: outliers.map((p) => `${p.name} (${p.vote})`).join(", ") })}
               </p>}
               {voter && voteControls}
-              <ActionButton className="w-full" size="lg" label={t(m.new_round)} kbd="N" icon={<Icon name="refresh" />} onClick={newRound} />
-              <p className={helpText}>{t(m.clear_all)}</p>
+              {!voter && <>
+                <ActionButton className="w-full" size="lg" label={t(m.new_round)} kbd="N" icon={<Icon name="refresh" />} onClick={newRound} />
+                <p className={helpText}>{t(m.clear_all)}</p>
+              </>}
             </motion.section>
           </> : null}
           <section className={cn(surfaceClass, "grid gap-3", !round.revealed && desktopOnly)}>
@@ -335,7 +337,7 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
                 {voter
                   ? <div className={option}><Icon name="cards" /><span>{t(m.deck)}</span><span className={optionValue}>{deck}</span></div>
                   : <SettingsOption icon="cards" label={t(m.deck)} value={deck} open onClick={() => setPanel("deck")} />}
-                {!round.revealed && <SettingsOption icon="refresh" label={t(m.new_round)} kbd="N" cue={null} onClick={newRound} />}
+                {!voter && !round.revealed && <SettingsOption icon="refresh" label={t(m.new_round)} kbd="N" cue={null} onClick={newRound} />}
                 <SettingsOption icon="history" label={t(m.history)} kbd="H" onClick={() => setPanel("history")} />
               </div>
               <div className="grid">
@@ -380,7 +382,7 @@ export function ActiveRoom({ snapshot, self }: { snapshot: RoomSnapshot; self: R
             <p className={helpText} id="room-deck-help">{t(m.deck_resets)}</p>
           </>}
           {panel === "shortcuts" && <dl>
-            {shortcuts.filter(([key]) => !voter || (key !== "R" && key !== "T")).map(([key, action]) =>
+            {shortcuts.filter(([key]) => !voter || (key !== "R" && key !== "N" && key !== "T")).map(([key, action]) =>
               <div key={key} className="grid grid-cols-[52px_1fr] items-baseline gap-2.5 py-1.5 text-sm"><dt><Kbd>{key}</Kbd></dt><dd>{action}</dd></div>,
             )}
           </dl>}
