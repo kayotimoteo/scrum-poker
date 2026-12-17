@@ -1,7 +1,7 @@
 import { cartasDoBaralho, type Voto } from "./codigo-baralho"
 import type { Participante, Sala } from "./sala"
 
-const TOLERANCIA_DESCONEXAO_MS = 10_000
+export const TOLERANCIA_DESCONEXAO_MS = 10_000
 
 type ParticipantePublico = Pick<Participante, "aparelhoId" | "nome" | "papel" | "tenhoDuvida" | "jaVolto"> & {
   desconectado: boolean

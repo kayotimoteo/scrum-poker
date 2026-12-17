@@ -7,7 +7,9 @@ import {
 import { abrirPersistenciaSalas, type PersistenciaSalas } from "./persistencia-salas"
 
 export type DadosCriacaoSala = Omit<DadosSala, "codigo" | "rodadaId">
+export type DadosCriador = Pick<Extract<AcaoSala, { tipo: "entrar" }>, "aparelhoId" | "nome" | "papel">
 export type OuvinteSala = (sala: Sala) => void
+type AssinaturaSala = { mudar: OuvinteSala; expirar?: () => void }
 
 export interface OpcoesRegistroSalas {
   agora?: () => number
@@ -16,7 +18,7 @@ export interface OpcoesRegistroSalas {
 
 export class RegistroSalas {
   private readonly salas = new Map<string, Sala>()
-  private readonly ouvintes = new Map<string, Set<OuvinteSala>>()
+  private readonly ouvintes = new Map<string, Set<AssinaturaSala>>()
   private readonly agora: () => number
   private readonly aleatorio: () => number
 
@@ -45,13 +47,16 @@ export class RegistroSalas {
     }
   }
 
-  criarSala(dados: DadosCriacaoSala): string {
+  criarSala(dados: DadosCriacaoSala, criador?: DadosCriador): string {
     const agora = this.agora()
     let codigo: string
     do {
       codigo = gerarCodigoSala(this.aleatorio)
     } while (this.buscar(codigo, agora))
-    this.salvar(this.novaSala({ ...dados, codigo }, agora))
+    const sala = this.novaSala({ ...dados, codigo }, agora)
+    this.salvar(criador ? apply(sala, {
+      ...criador, tipo: "entrar", id: randomUUID(), rodadaId: sala.rodada.id,
+    }, agora) : sala)
     return codigo
   }
 
@@ -81,13 +86,16 @@ export class RegistroSalas {
     for (const sala of this.salas.values()) this.removerSeExpirada(sala, agora)
   }
 
-  /** Assina mudanças futuras de uma Sala existente até cancelar ou expirar. */
-  subscribe(codigo: string, ouvinte: OuvinteSala): () => void {
+  /** Assina mudanças futuras. A perda da Sala encerra a assinatura. */
+  subscribe(codigo: string, ouvinte: OuvinteSala, aoExpirar?: () => void): () => void {
     const sala = this.obter(codigo)
-    if (!sala) return () => {}
+    if (!sala) {
+      aoExpirar?.()
+      return () => {}
+    }
 
-    const ouvintes = this.ouvintes.get(sala.codigo) ?? new Set<OuvinteSala>()
-    const assinatura: OuvinteSala = (atualizada) => ouvinte(atualizada)
+    const ouvintes = this.ouvintes.get(sala.codigo) ?? new Set<AssinaturaSala>()
+    const assinatura = { mudar: ouvinte, expirar: aoExpirar }
     ouvintes.add(assinatura)
     this.ouvintes.set(sala.codigo, ouvintes)
     return () => {
@@ -121,7 +129,15 @@ export class RegistroSalas {
     if (!salaExpirou(sala, agora)) return false
     this.persistencia.remover(sala.codigo)
     this.salas.delete(sala.codigo)
+    const ouvintes = this.ouvintes.get(sala.codigo)
     this.ouvintes.delete(sala.codigo)
+    for (const ouvinte of ouvintes ?? []) {
+      try {
+        ouvinte.expirar?.()
+      } catch (erro) {
+        console.error("Erro no ouvinte da Sala", sala.codigo, erro)
+      }
+    }
     return true
   }
 
@@ -130,7 +146,7 @@ export class RegistroSalas {
     this.salas.set(sala.codigo, sala)
     for (const ouvinte of [...(this.ouvintes.get(sala.codigo) ?? [])]) {
       try {
-        ouvinte(sala)
+        ouvinte.mudar(sala)
       } catch (erro) {
         console.error("Erro no ouvinte da Sala", sala.codigo, erro)
       }

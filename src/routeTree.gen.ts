@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SCodigoRouteImport } from './routes/s.$codigo'
+import { Route as ApiSalasCodigoEventosRouteImport } from './routes/api.salas.$codigo.eventos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const SCodigoRoute = SCodigoRouteImport.update({
   path: '/s/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSalasCodigoEventosRoute = ApiSalasCodigoEventosRouteImport.update({
+  id: '/api/salas/$codigo/eventos',
+  path: '/api/salas/$codigo/eventos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/s/$codigo': typeof SCodigoRoute
+  '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/s/$codigo': typeof SCodigoRoute
+  '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/s/$codigo': typeof SCodigoRoute
+  '/api/salas/$codigo/eventos': typeof ApiSalasCodigoEventosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/s/$codigo'
+  fullPaths: '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/s/$codigo'
-  id: '__root__' | '/' | '/s/$codigo'
+  to: '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
+  id: '__root__' | '/' | '/s/$codigo' | '/api/salas/$codigo/eventos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SCodigoRoute: typeof SCodigoRoute
+  ApiSalasCodigoEventosRoute: typeof ApiSalasCodigoEventosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/salas/$codigo/eventos': {
+      id: '/api/salas/$codigo/eventos'
+      path: '/api/salas/$codigo/eventos'
+      fullPath: '/api/salas/$codigo/eventos'
+      preLoaderRoute: typeof ApiSalasCodigoEventosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SCodigoRoute: SCodigoRoute,
+  ApiSalasCodigoEventosRoute: ApiSalasCodigoEventosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
