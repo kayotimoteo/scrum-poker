@@ -1,9 +1,10 @@
 const ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const FORMATO_CODIGO = new RegExp(`^[${ALFABETO}]{6}$`, "i")
 const CARTAS = [1, 2, 3, 5, 8, 13, 20, 40, 100] as const
+export const BARALHOS = [8, 13, 20, 40, 100] as const
 
 export type Voto = (typeof CARTAS)[number]
-export type Baralho = 8 | 13 | 20 | 40 | 100
+export type Baralho = (typeof BARALHOS)[number]
 
 /** A fonte aleatória deve produzir números no intervalo [0, 1). */
 export function gerarCodigoSala(aleatorio: () => number): string {

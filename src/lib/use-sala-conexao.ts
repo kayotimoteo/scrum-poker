@@ -18,7 +18,7 @@ export function useRoom<T>(seletor: (estado: ReturnType<typeof room.getState>) =
   return useStore(room, seletor)
 }
 
-export function useSalaConexao(codigo: string): void {
+export function useSalaConexao(codigo: string, expirada: boolean): void {
   useEffect(() => {
     const cancelarSons = room.subscribe((atual, anterior) => {
       const { snapshot } = atual
@@ -26,12 +26,12 @@ export function useSalaConexao(codigo: string): void {
       if (!snapshot || snapshot === anterior.snapshot || !aparelhoId || anterior.status === "reconectando") return
       for (const som of sonsDoSnapshot(anterior.snapshot, snapshot, aparelhoId)) void tocarSomDaSala(som)
     })
-    const fechar = room.getState().abrir(codigo)
+    const fechar = room.getState().abrir(codigo, expirada)
     return () => {
       cancelarSons()
       fechar()
     }
-  }, [codigo])
+  }, [codigo, expirada])
 }
 
 /** Consulte no cliente ao montar a tela inicial. */

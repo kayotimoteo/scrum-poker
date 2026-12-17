@@ -33,8 +33,8 @@ test("projeção da votação aberta combina voto otimista, papéis e presença"
   sala = registrarConexao(sala, "Caio", false, 2)
   const antes = projetarSala(sala, "Ana", TOLERANCIA_DESCONEXAO_MS + 3)
   const [ana, bia, caio, duda, eva] = antes.participantes
-  expect([ana, bia, caio, duda, eva].map((p) => estadoParticipante(p))).toEqual(["voted", "doubt", "disconnected", "away", "spectator"])
-  expect(resumirSala(antes, ana, null)).toMatchObject({ voto: null, votaram: 2, espectadores: [eva], ausentes: [duda], duvidas: [bia] })
+  expect([ana, bia, caio, duda, eva].map((p) => estadoParticipante(p))).toEqual(["voted", "tenhoDuvida", "disconnected", "jaVolto", "espectador"])
+  expect(resumirSala(antes, ana, null)).toMatchObject({ voto: null, votaram: 2, espectadores: [eva], emJaVolto: [duda], duvidas: [bia] })
   expect(resumirSala(antes, ana, 8)).toMatchObject({ voto: 8, votaram: 3 })
   expect(distribuicao(antes)).toEqual({ frequencias: {}, mediana: null })
 })

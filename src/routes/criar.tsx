@@ -2,14 +2,13 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState, type FormEvent } from "react"
 import { ActionButton, AppHeader, Icon, InputField, RadioGroup, SegmentOption, VoteKey } from "../components"
 import { ThemeButton } from "../components/theme-button"
-import { cartasDoBaralho, type Baralho } from "../domain/codigo-baralho"
+import { BARALHOS, cartasDoBaralho, type Baralho } from "../domain/codigo-baralho"
 import { copiarConvite, preencherCriacao } from "../lib/entrada"
 import { criarSala } from "../lib/funcoes-sala"
 import { prefs } from "../lib/prefs"
 
 export const Route = createFileRoute("/criar")({ component: CriarSala })
 
-const limites: readonly Baralho[] = [8, 13, 20, 40, 100]
 
 function CriarSala() {
   const navigate = Route.useNavigate()
@@ -69,7 +68,7 @@ function CriarSala() {
               {cartasDoBaralho(8).filter((carta) => carta < 8).map((carta) => (
                 <VoteKey key={carta} value={carta} shortcut="" size="md" preview />
               ))}
-              {limites.map((carta) => <VoteKey key={carta} value={carta} shortcut="" size="md"
+              {BARALHOS.map((carta) => <VoteKey key={carta} value={carta} shortcut="" size="md"
                 label={`Baralho de 1 a ${carta}`} selected={dados.baralho === carta} subdued={carta > dados.baralho}
                 disabled={enviando}
                 onSelectedChange={() => setDados((atual) => ({ ...atual, baralho: carta }))} />)}

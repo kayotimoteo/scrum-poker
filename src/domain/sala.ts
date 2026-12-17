@@ -63,13 +63,6 @@ export type AcaoSala = Comando & {
 const LIMITE_ACOES_RECENTES = 256
 const PRAZO_EXPIRACAO_MS = 12 * 60 * 60 * 1_000
 
-// Alterações da estimativa e seus controles pertencem à Rodada observada.
-// Identidade, participação e Já volto acompanham o aparelho entre Rodadas.
-const COMANDOS_DA_RODADA: ReadonlySet<Comando["tipo"]> = new Set([
-  "votar", "desfazerVoto", "alternarTenhoDuvida", "revelar",
-  "novaRodada", "trocarItemEmDiscussao", "trocarBaralho",
-])
-
 /** Cria uma Sala vazia, com tempos em milissegundos. */
 export function recriarSala(dados: DadosSala, agora: number): Sala {
   const codigo = normalizarCodigoSala(dados.codigo)
@@ -175,7 +168,7 @@ export function apply(sala: Sala, acao: AcaoSala, agora: number): Sala {
 
   let atualizada = sala
   if (participante) {
-    if (!COMANDOS_DA_RODADA.has(acao.tipo) || acao.rodadaId === sala.rodada.id) {
+    if (acao.tipo === "entrar" || acao.rodadaId === sala.rodada.id) {
       atualizada = executar(sala, acao, participante, agora)
     }
   } else if (acao.tipo === "entrar") {

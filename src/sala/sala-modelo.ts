@@ -9,12 +9,12 @@ export function cartasComAtalho(baralho: Baralho) {
   }))
 }
 
-export function estadoParticipante(p: ParticipanteSala, votou = p.votou) {
+export function estadoParticipante(p: Pick<ParticipanteSala, "desconectado" | "papel" | "jaVolto" | "tenhoDuvida" | "votou">, votou = p.votou) {
   if (p.desconectado) return "disconnected"
-  if (p.papel === "Espectador") return "spectator"
-  if (p.jaVolto) return "away"
-  if (p.tenhoDuvida) return "doubt"
-  return votou ? "voted" : "waiting"
+  if (p.papel === "Espectador") return "espectador"
+  if (p.jaVolto) return "jaVolto"
+  if (p.tenhoDuvida) return "tenhoDuvida"
+  return votou ? "voted" : "pendente"
 }
 
 export function iniciais(nome: string) {
@@ -30,8 +30,8 @@ export function resumirSala(snapshot: SnapshotSala, eu: ParticipanteSala, votoOt
     votantes,
     espectadores: snapshot.participantes.filter((p) => p.papel === "Espectador"),
     votaram: revelada ? snapshot.resultado?.metricas.quantidade ?? 0 : votantes.filter((p) => p === eu ? voto !== null : p.votou).length,
-    ausentes: votantes.filter((p) => p.jaVolto && !p.desconectado),
-    duvidas: votantes.filter((p) => p.tenhoDuvida && !p.desconectado),
+    emJaVolto: votantes.filter((p) => p.jaVolto && !p.desconectado),
+    duvidas: votantes.filter((p) => p.tenhoDuvida && !p.jaVolto && !p.desconectado),
   }
 }
 

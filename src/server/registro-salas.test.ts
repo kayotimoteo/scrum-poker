@@ -86,12 +86,12 @@ test("o primeiro aparelho recria uma Sala perdida com uma Rodada vazia", () => {
     rodada: { revelada: false },
   })
   registro.aplicar(codigo, {
-    id: "entrada", aparelhoId: "ana", rodadaId: recriada.rodada.id,
+    id: "entrada", aparelhoId: "ana", rodadaId: recriada!.rodada.id,
     tipo: "entrar", nome: "Ana", papel: "Votante",
   })
   const recarregado = reiniciar()
   expect(recarregado.recriarSePerdida({ ...dados, codigo, nome: "Nome antigo", baralho: 8 }))
-    .toMatchObject({ ...dados, rodada: recriada.rodada, participantes: [{ aparelhoId: "ana" }] })
+    .toMatchObject({ ...dados, rodada: recriada!.rodada, participantes: [{ aparelhoId: "ana" }] })
 })
 
 test("a varredura e o carregamento removem Salas após 12 h sem ação", () => {
@@ -139,4 +139,14 @@ test("uma Sala e sua Rodada continuam no SQLite após reiniciar o registro", () 
     acoesRecentes: ["entrada", "voto"],
     participantes: [{ aparelhoId: "ana", voto: 8, conectado: false }],
   })
+})
+
+test("uma Sala expirada no reinício não pode ser recriada nem ter seu código reutilizado", () => {
+  let sorteios = 0
+  const { registro, reiniciar, avancar } = prepararRegistro(() => sorteios++ < 12 ? 0 : 0.99)
+  const codigo = registro.criarSala(dados)
+  avancar(12 * 60 * 60 * 1_000)
+  const recarregado = reiniciar()
+  expect(recarregado.recriarSePerdida({ ...dados, codigo: codigo.toLowerCase() })).toBeUndefined()
+  expect(reiniciar().criarSala(dados)).toBe("999999")
 })

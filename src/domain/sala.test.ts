@@ -87,10 +87,18 @@ test("Nova rodada e troca de Baralho descartam comandos da Rodada anterior", () 
   sala = agir(sala, "a", { tipo: "trocarBaralho", baralho: 100 }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "trocarItemEmDiscussao", itemEmDiscussao: "antigo" }, rodadaAnterior)
   sala = agir(sala, "a", { tipo: "renomear", nome: "Ana Maria" }, rodadaAnterior)
+  sala = agir(sala, "b", { tipo: "entrar", nome: "Bia", papel: "Votante" }, rodadaAnterior)
+  sala = agir(sala, "a", { tipo: "alternarJaVolto" }, rodadaAnterior)
+  sala = agir(sala, "a", { tipo: "trocarPapel", papel: "Espectador" }, rodadaAnterior)
+  sala = agir(sala, "a", { tipo: "remover", alvoId: "b" }, rodadaAnterior)
+  sala = agir(sala, "a", { tipo: "sair" }, rodadaAnterior)
   expect(sala.baralho).toBe(13)
   expect(sala.itemEmDiscussao).toBe("https://example.com/item")
   expect(sala.rodada.revelada).toBe(false)
-  expect(sala.participantes[0]).toMatchObject({ nome: "Ana Maria", voto: 13, tenhoDuvida: false })
+  expect(sala.participantes).toMatchObject([
+    { nome: "Ana", papel: "Votante", voto: 13, tenhoDuvida: false, jaVolto: true },
+    { nome: "Bia", papel: "Votante" },
+  ])
 })
 
 test("participantes podem remover outras pessoas, trocar de papel e sair", () => {
@@ -163,6 +171,24 @@ test("Pendentes incluem quem tem dúvida e respeitam Já volto e os 10 s de desc
   expect(comDuvida.avisoRevelacao).toBe(true)
   sala = registrarConexao(sala, "c", true, desconexao + 10_002)
   expect(projetarSala(sala, null, desconexao + 10_002).pendentes).toEqual(["a", "c"])
+})
+
+test("Tenho dúvida deixa de avisar ao Revelar durante Já volto ou após desconectar", () => {
+  let sala = salaInicial()
+  sala = agir(sala, "a", { tipo: "entrar", nome: "Ana", papel: "Votante" })
+  sala = agir(sala, "a", { tipo: "alternarTenhoDuvida" })
+  expect(projetarSala(sala, null, sala.ultimaAcaoEm).avisoRevelacao).toBe(true)
+
+  sala = agir(sala, "a", { tipo: "alternarJaVolto" })
+  expect(projetarSala(sala, null, sala.ultimaAcaoEm)).toMatchObject({
+    avisoRevelacao: false, pendentes: [],
+  })
+  sala = agir(sala, "a", { tipo: "alternarJaVolto" })
+  const desconexao = sala.ultimaAcaoEm + 1
+  sala = registrarConexao(sala, "a", false, desconexao)
+  expect(projetarSala(sala, null, desconexao + 10_001)).toMatchObject({
+    avisoRevelacao: false, pendentes: [],
+  })
 })
 
 test("reconexão conserva voto e perfil e presença não renova a expiração", () => {

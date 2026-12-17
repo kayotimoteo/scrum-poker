@@ -72,8 +72,8 @@ export function ActionButton({ tone = "primary", size = "md", label, icon, kbd, 
 }
 
 const toggleKinds = {
-  doubt: { label: "Tenho dúvida", kbd: "D", icon: "question" },
-  away: { label: "Já volto", kbd: "A", icon: "coffee" },
+  tenhoDuvida: { label: "Tenho dúvida", kbd: "D", icon: "question" },
+  jaVolto: { label: "Já volto", kbd: "A", icon: "coffee" },
   mute: { label: "Mudo", kbd: "M", icon: "speaker" },
 } as const
 
@@ -86,7 +86,7 @@ type StatusToggleProps = {
   disabled?: boolean
 }
 
-export function StatusToggle({ kind = "doubt", pressed, onPressedChange, label, kbd, disabled }: StatusToggleProps) {
+export function StatusToggle({ kind = "tenhoDuvida", pressed, onPressedChange, label, kbd, disabled }: StatusToggleProps) {
   const defaults = toggleKinds[kind]
   const shortcut = kbd ?? defaults.kbd
   return (

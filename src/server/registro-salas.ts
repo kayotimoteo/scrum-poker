@@ -5,11 +5,13 @@ import {
   apply, recriarSala, registrarConexao, salaExpirou, type AcaoSala, type DadosSala, type Sala,
 } from "../domain/sala"
 import { abrirPersistenciaSalas, type PersistenciaSalas } from "./persistencia-salas"
+import type { MotivoAusenciaSala } from "../lib/protocolo-salas"
 
 export type DadosCriacaoSala = Omit<DadosSala, "codigo" | "rodadaId">
 export type DadosCriador = Pick<Extract<AcaoSala, { tipo: "entrar" }>, "aparelhoId" | "nome" | "papel">
 export type OuvinteSala = (sala: Sala) => void
 type AssinaturaSala = { mudar: OuvinteSala; expirar?: () => void }
+const RETENCAO_EXPIRADAS_MS = 7 * 24 * 60 * 60 * 1_000
 
 export interface OpcoesRegistroSalas {
   agora?: () => number
@@ -30,9 +32,10 @@ export class RegistroSalas {
     this.aleatorio = opcoes.aleatorio ?? Math.random
 
     const agora = this.agora()
+    persistencia.podarExpiradas(agora - RETENCAO_EXPIRADAS_MS)
     for (const sala of persistencia.carregar()) {
       if (salaExpirou(sala, agora)) {
-        persistencia.remover(sala.codigo)
+        persistencia.expirar(sala.codigo, agora)
         continue
       }
       // As conexões pertenciam ao processo anterior. A Rodada continua.
@@ -52,7 +55,7 @@ export class RegistroSalas {
     let codigo: string
     do {
       codigo = gerarCodigoSala(this.aleatorio)
-    } while (this.buscar(codigo, agora))
+    } while (this.buscar(codigo, agora) || this.motivoAusencia(codigo) === "sala-expirada")
     const sala = this.novaSala({ ...dados, codigo }, agora)
     this.salvar(criador ? apply(sala, {
       ...criador, tipo: "entrar", id: randomUUID(), rodadaId: sala.rodada.id,
@@ -64,6 +67,11 @@ export class RegistroSalas {
     return this.buscar(codigo, this.agora())
   }
 
+  motivoAusencia(codigo: string): MotivoAusenciaSala {
+    const canonico = normalizarCodigoSala(codigo)
+    return canonico && this.persistencia.estaExpirada(canonico) ? "sala-expirada" : "sala-perdida"
+  }
+
   aplicar(codigo: string, acao: AcaoSala): Sala | undefined {
     return this.atualizar(codigo, (sala, agora) => apply(sala, acao, agora))
   }
@@ -72,10 +80,11 @@ export class RegistroSalas {
     return this.atualizar(codigo, (sala, agora) => registrarConexao(sala, aparelhoId, conectado, agora))
   }
 
-  recriarSePerdida(dados: Omit<DadosSala, "rodadaId">): Sala {
+  recriarSePerdida(dados: Omit<DadosSala, "rodadaId">): Sala | undefined {
     const agora = this.agora()
     const existente = this.buscar(dados.codigo, agora)
     if (existente) return existente
+    if (this.motivoAusencia(dados.codigo) === "sala-expirada") return
     const sala = this.novaSala(dados, agora)
     this.salvar(sala)
     return sala
@@ -83,6 +92,7 @@ export class RegistroSalas {
 
   varrerExpiradas(): void {
     const agora = this.agora()
+    this.persistencia.podarExpiradas(agora - RETENCAO_EXPIRADAS_MS)
     for (const sala of this.salas.values()) this.removerSeExpirada(sala, agora)
   }
 
@@ -127,7 +137,7 @@ export class RegistroSalas {
 
   private removerSeExpirada(sala: Sala, agora: number): boolean {
     if (!salaExpirou(sala, agora)) return false
-    this.persistencia.remover(sala.codigo)
+    this.persistencia.expirar(sala.codigo, agora)
     this.salas.delete(sala.codigo)
     const ouvintes = this.ouvintes.get(sala.codigo)
     this.ouvintes.delete(sala.codigo)

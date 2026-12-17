@@ -12,6 +12,7 @@ export interface OpcoesConexaoSala {
   documento?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">
   /** O chamador pode recriar a Sala e abrir uma nova conexão. */
   onSalaPerdida?: () => void
+  onSalaExpirada?: () => void
 }
 
 export function conectar(
@@ -28,6 +29,7 @@ export function conectar(
     janela = window,
     documento = document,
     onSalaPerdida,
+    onSalaExpirada,
   }: OpcoesConexaoSala = {},
 ): () => void {
   const consulta = new URLSearchParams({ aparelho: aparelhoId })
@@ -80,6 +82,11 @@ export function conectar(
       soltarFonte()
       cancelarTimer = agendar(1_000, abrir)
       atualizarStatus("reconectando")
+    })
+    atual.addEventListener("sala-expirada", () => {
+      if (fonte !== atual) return
+      fechar()
+      onSalaExpirada?.()
     })
     armarPrazo()
   }

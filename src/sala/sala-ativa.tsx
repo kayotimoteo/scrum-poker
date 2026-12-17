@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ActionButton, AppHeader, ConsensusScale, Icon, InputField, Kbd, MemberRow, Metric, ParticipantTile, RadioGroup, RoleOption, RoomCodeField, SegmentOption, StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress } from "../components"
 import { ThemeButton } from "../components/theme-button"
-import { cartasDoBaralho, type Baralho, type Voto } from "../domain/codigo-baralho"
+import { BARALHOS, cartasDoBaralho, type Baralho, type Voto } from "../domain/codigo-baralho"
 import type { Papel } from "../domain/sala"
 import type { SnapshotSala } from "../domain/snapshot"
 import { copiarConvite } from "../lib/entrada"
@@ -14,7 +14,6 @@ import { useRoom } from "../lib/use-sala-conexao"
 import { cartasComAtalho, distribuicao, estadoParticipante, iniciais, marcaResultado, resumirSala, type ParticipanteSala } from "./sala-modelo"
 import "./sala.css"
 
-const baralhos = [8, 13, 20, 40, 100] as const
 const atalhos = [
   ["1…9", "Votar na carta correspondente, na ordem do Baralho"],
   ["Esc", "Desfazer o próprio Voto"],
@@ -63,14 +62,16 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
   const [painel, setPainel] = useState<"atalhos" | "perfil" | "participantes" | null>(null)
   const [item, setItem] = useState<string | null>(null)
   const [aviso, setAviso] = useState("")
-  const [saindo, setSaindo] = useState(false)
+  const saindo = usePrefs((estado) => estado.fila.some(({ codigo, acao }) =>
+    codigo === snapshot.codigo && acao.aparelhoId === eu.aparelhoId && acao.tipo === "sair",
+  ))
   const campo = useRef<HTMLInputElement>(null)
   const { codigo, rodada, resultado, baralho, itemEmDiscussao } = snapshot
   const reduzirMovimento = useReducedMotion()
   const movimento = useMovimentoRodada(snapshot)
   const novaEntrada = movimento.nova && !reduzirMovimento ? inicioRodada : false
   const cartas = cartasComAtalho(baralho)
-  const { voto, votantes, espectadores, votaram, ausentes, duvidas } = resumirSala(snapshot, eu, votoOtimista)
+  const { voto, votantes, espectadores, votaram, emJaVolto, duvidas } = resumirSala(snapshot, eu, votoOtimista)
   const foraDaCurva = votantes.filter((p) => resultado?.consenso?.foraDaCurva.includes(p.aparelhoId))
   const marcaPropria = marcaResultado(resultado?.consenso ?? null, eu.aparelhoId)
   const votante = eu.papel === "Votante"
@@ -117,24 +118,21 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
     )
   }
 
-  function sair() {
-    setSaindo(true)
-    void enviar({ tipo: "sair" })
-  }
+  const sair = () => void enviar({ tipo: "sair" })
 
   const href = /^https?:\/\//i.test(itemEmDiscussao) ? itemEmDiscussao : undefined
   const situacao = rodada.revelada ? "Cartas reveladas" : "Votação aberta"
   const progresso = <VoteProgress count={votaram} total={votantes.length}
-    pct={!rodada.revelada && ausentes.length ? `${ausentes.length} já volta` : undefined} />
+    pct={!rodada.revelada && emJaVolto.length ? `${emJaVolto.length} já volta` : undefined} />
   const botaoRevelar = <ActionButton className="w-full" size="lg" label="Revelar" kbd="R" icon={<Icon name="eye" />} onClick={revelar} />
   const pendentes = snapshot.pendentes.length
   const avisoRevelar = snapshot.avisoRevelacao && <p className="sala-ajuda text-warning" role="status">
     {pendentes > 0 && `Há ${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}. `}
-    {snapshot.participantes.some((p) => p.tenhoDuvida) && "Há quem tenha dúvida."}
+    {duvidas.length > 0 && "Há quem tenha dúvida."}
   </p>
   const controlesVoto = <div className="sala-estados">
     <StatusToggle label={<><span className="sala-desktop">Tenho dúvida</span><span className="sala-mobile">Dúvida</span></>} pressed={eu.tenhoDuvida} onPressedChange={duvida} />
-    <StatusToggle kind="away" pressed={eu.jaVolto} onPressedChange={jaVolto} />
+    <StatusToggle kind="jaVolto" pressed={eu.jaVolto} onPressedChange={jaVolto} />
   </div>
   const estadoDe = (p: ParticipanteSala) => estadoParticipante(p, p.aparelhoId === eu.aparelhoId ? voto !== null : p.votou)
   const nomeDe = (p: ParticipanteSala) => p.aparelhoId === eu.aparelhoId ? `${p.nome} (você)` : p.nome
@@ -182,7 +180,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
                 ? <ParticipantTile key={p.aparelhoId} {...identidade} disconnected={p.desconectado} state="revealed"
                   value={p.voto ?? null} flag={marcaResultado(resultado.consenso, p.aparelhoId)}
                   revealDelay={reduzirMovimento ? undefined : movimento.cartas.get(p.aparelhoId)} />
-                : <ParticipantTile key={p.aparelhoId} {...identidade} state={estado === "spectator" ? "waiting" : estado}
+                : <ParticipantTile key={p.aparelhoId} {...identidade} state={estado === "espectador" ? "pendente" : estado}
                   voteFeedback={identidade.you ? voto : null} />
             })}
           </motion.div>
@@ -245,9 +243,9 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
             <h2 className="sala-legenda">{rodada.revelada ? "Participação" : "Progresso"}</h2>
             {progresso}
             {!rodada.revelada && <>
-              {(duvidas.length > 0 || ausentes.length > 0) && <div className="sala-progresso-detalhes">
+              {(duvidas.length > 0 || emJaVolto.length > 0) && <div className="sala-progresso-detalhes">
                 {duvidas.length > 0 && <><p className="sala-ajuda">Com dúvida</p>{duvidas.map((p) => <div className="text-primary" key={p.aparelhoId}><Icon name="question" /><span>{nomeDe(p)}</span><small>esclareça antes de revelar</small></div>)}</>}
-                {ausentes.length > 0 && <><p className="sala-ajuda">Já volto</p>{ausentes.map((p) => <div className="text-muted-foreground" key={p.aparelhoId}><Icon name="coffee" /><span>{nomeDe(p)}</span><small>não conta como pendente</small></div>)}</>}
+                {emJaVolto.length > 0 && <><p className="sala-ajuda">Já volto</p>{emJaVolto.map((p) => <div className="text-muted-foreground" key={p.aparelhoId}><Icon name="coffee" /><span>{nomeDe(p)}</span><small>não conta como pendente</small></div>)}</>}
               </div>}
               {botaoRevelar}
               {avisoRevelar}
@@ -270,7 +268,7 @@ export function SalaAtiva({ snapshot, eu }: { snapshot: SnapshotSala; eu: Partic
                 void enviar({ tipo: "trocarBaralho", baralho: novo })
               }
             }} className="sala-baralho">
-              {baralhos.map((valor) => <SegmentOption key={valor} value={valor} label={valor} compact />)}
+              {BARALHOS.map((valor) => <SegmentOption key={valor} value={valor} label={valor} compact />)}
             </RadioGroup>
             <p className="sala-ajuda">Trocar o Baralho abre uma nova rodada e zera os votos.</p>
             <div className="sala-opcoes-botoes">

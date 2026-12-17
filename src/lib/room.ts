@@ -5,14 +5,17 @@ import type { SnapshotSala } from "../domain/snapshot"
 import type { conectar, StatusConexaoSala } from "./conectar-sala"
 import type { AcaoNaSala, EntradaNaSala, RecriacaoSala } from "./funcoes-sala"
 import type { prefs } from "./prefs"
+import type { MotivoAusenciaSala } from "./protocolo-salas"
 
 export interface TransporteSala {
   conectar: typeof conectar
   entrar: (dados: EntradaNaSala) => Promise<
-    { status: "ok"; snapshot: SnapshotSala } | { status: "sala-perdida" }
+    { status: "ok"; snapshot: SnapshotSala } | { status: MotivoAusenciaSala }
   >
-  enviarAcao: (dados: AcaoNaSala) => Promise<{ status: "ok" | "sala-perdida" }>
-  recriarSala: (dados: RecriacaoSala) => Promise<{ codigo: string; rodadaId: string }>
+  enviarAcao: (dados: AcaoNaSala) => Promise<{ status: "ok"; saiu?: boolean } | { status: MotivoAusenciaSala }>
+  recriarSala: (dados: RecriacaoSala) => Promise<
+    { status: "ok"; codigo: string; rodadaId: string } | { status: "sala-expirada" }
+  >
 }
 
 type Identidade = { nome: string; papel: Papel }
@@ -29,7 +32,8 @@ interface EstadoRoom {
   votoOtimista: Voto | null | undefined
   entrada: "direta" | "formulario" | null
   salaPerdida: boolean
-  abrir: (codigo: string) => () => void
+  salaExpirada: boolean
+  abrir: (codigo: string, expirada?: boolean) => () => void
   entrarComo: (identidade: Identidade) => void
   enviar: (comando: Exclude<Comando, { tipo: "entrar" }>) => Promise<void>
 }
@@ -40,6 +44,7 @@ const salaInicial = {
   votoOtimista: undefined,
   entrada: null,
   salaPerdida: false,
+  salaExpirada: false,
 } satisfies Partial<EstadoRoom>
 
 type Sessao = {
@@ -93,14 +98,14 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
           if (sessao === atual && atual.versao === versao) tentarDeNovo(atual)
           return
         }
-        if (resposta.status === "sala-perdida") {
-          if (sessao === atual && atual.versao === versao) void recuperar(atual)
+        if (resposta.status !== "ok") {
+          if (sessao === atual && atual.versao === versao) tratarAusencia(atual, resposta.status)
           return
         }
         const preferenciasAtuais = preferencias.getState()
         preferenciasAtuais.atualizar({
           fila: preferenciasAtuais.fila.filter(({ acao }) => acao.id !== pendente.acao.id),
-          ...(pendente.acao.tipo === "sair" && preferenciasAtuais.ultimaSala?.codigo === pendente.codigo
+          ...(resposta.saiu && preferenciasAtuais.ultimaSala?.codigo === pendente.codigo
             ? { ultimaSala: null } : {}),
         })
       }
@@ -126,6 +131,22 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
       atualizar({ ultimaSala: { codigo, nome, baralho, itemEmDiscussao } })
     }
 
+    function expirarSala(atual: Sessao) {
+      fecharConexao(atual)
+      atual.entrou = false
+      const { ultimaSala, fila, atualizar } = preferencias.getState()
+      atualizar({
+        fila: fila.filter(({ codigo }) => codigo !== atual.codigo),
+        ...(ultimaSala?.codigo === atual.codigo ? { ultimaSala: null } : {}),
+      })
+      set({ ...salaInicial, salaExpirada: true })
+    }
+
+    function tratarAusencia(atual: Sessao, motivo: MotivoAusenciaSala) {
+      if (motivo === "sala-expirada") expirarSala(atual)
+      else void recuperar(atual)
+    }
+
     function tentarDeNovo(atual: Sessao) {
       fecharConexao(atual)
       set({ status: "reconectando" })
@@ -145,13 +166,19 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
       const versao = atual.versao
       const vigente = () => sessao === atual && atual.versao === versao
       try {
-        const { rodadaId } = await transporte.recriarSala(dados)
+        const recriacao = await transporte.recriarSala(dados)
         if (!vigente()) return
-        const resposta = await pedirEntrada(atual, rodadaId)
+        if (recriacao.status === "sala-expirada") {
+          expirarSala(atual)
+          return
+        }
+        const resposta = await pedirEntrada(atual, recriacao.rodadaId)
         if (!vigente()) return
         if (resposta.status === "ok") {
           atual.entrou = true
           conectar(atual)
+        } else if (resposta.status === "sala-expirada") {
+          expirarSala(atual)
         } else {
           tentarDeNovo(atual)
         }
@@ -176,8 +203,8 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
         const resposta = await pedirEntrada(atual, rodadaId)
         if (sessao !== atual || atual.versao !== versao) return
         atual.entrando = false
-        if (resposta.status === "sala-perdida") {
-          void recuperar(atual)
+        if (resposta.status !== "ok") {
+          tratarAusencia(atual, resposta.status)
           return
         }
         atual.entrou = true
@@ -213,6 +240,7 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
         if (status === "reconectando") set({ status })
       }, {
         onSalaPerdida: () => { if (vigente()) void recuperar(atual) },
+        onSalaExpirada: () => { if (vigente()) expirarSala(atual) },
       })
       if (vigente()) atual.fechar = fechar
       else fechar()
@@ -220,7 +248,7 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
 
     return {
       ...salaInicial,
-      abrir: (codigo) => {
+      abrir: (codigo, expirada) => {
         if (sessao) fecharConexao(sessao)
         sessao = undefined
         const canonico = normalizarCodigoSala(codigo)
@@ -234,8 +262,12 @@ export function criarRoom(preferencias: typeof prefs, transporte: TransporteSala
         }
         sessao = atual
         const entrada = entradaDireta(preferencias.getState())
-        set({ ...salaInicial, entrada: entrada.tipo })
-        if (entrada.tipo === "direta") conectar(atual)
+        if (expirada) {
+          expirarSala(atual)
+        } else {
+          set({ ...salaInicial, entrada: entrada.tipo })
+          if (entrada.tipo === "direta") conectar(atual)
+        }
         return () => {
           if (sessao !== atual) return
           sessao = undefined

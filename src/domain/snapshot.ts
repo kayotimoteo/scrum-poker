@@ -85,7 +85,7 @@ export function projetarSala(sala: Sala, aparelhoId: string | null, agora: numbe
     ultimaAcaoEm: sala.ultimaAcaoEm,
     participantes,
     pendentes,
-    avisoRevelacao: pendentes.length > 0 || participantes.some((p) => p.tenhoDuvida),
+    avisoRevelacao: pendentes.length > 0,
     resultado: sala.rodada.revelada ? calcularResultado(sala) : null,
   }
 }

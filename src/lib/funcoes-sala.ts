@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
-import { cartasDoBaralho, normalizarCodigoSala, type Baralho } from "../domain/codigo-baralho"
+import { createHash } from "node:crypto"
+import { BARALHOS, cartasDoBaralho, normalizarCodigoSala, type Baralho } from "../domain/codigo-baralho"
 import type { AcaoSala, DadosSala, Papel } from "../domain/sala"
 import { projetarSala } from "../domain/snapshot"
 import { obterRegistroSalas, type DadosCriador } from "../server/registro-salas"
@@ -34,10 +35,7 @@ function codigoSala(valor: unknown): string {
 }
 
 function validarBaralho(valor: unknown): Baralho {
-  switch (valor) {
-    case 8: case 13: case 20: case 40: case 100: return valor
-    default: return invalido("baralho")
-  }
+  return BARALHOS.find((baralho) => baralho === valor) ?? invalido("baralho")
 }
 
 function validarPapel(valor: unknown): Papel {
@@ -106,10 +104,11 @@ export const entrar = createServerFn({ method: "POST" })
     return { codigo: codigoSala(dados.codigo), acao: validarAcao({ ...dados, tipo: "entrar" }) }
   })
   .handler(({ data: { codigo, acao } }) => {
-    const sala = obterRegistroSalas().aplicar(codigo, acao)
+    const registro = obterRegistroSalas()
+    const sala = registro.aplicar(codigo, acao)
     return sala
       ? { status: "ok" as const, snapshot: projetarSala(sala, acao.aparelhoId, Date.now()) }
-      : { status: "sala-perdida" as const }
+      : { status: registro.motivoAusencia(codigo) }
   })
 
 export const enviarAcao = createServerFn({ method: "POST" })
@@ -117,9 +116,15 @@ export const enviarAcao = createServerFn({ method: "POST" })
     const dados = objeto(entrada, "entrada")
     return { codigo: codigoSala(dados.codigo), acao: validarAcao(dados.acao) }
   })
-  .handler(({ data: { codigo, acao } }) => ({
-    status: obterRegistroSalas().aplicar(codigo, acao) ? "ok" as const : "sala-perdida" as const,
-  }))
+  .handler(({ data: { codigo, acao } }) => {
+    const registro = obterRegistroSalas()
+    const sala = registro.aplicar(codigo, acao)
+    if (!sala) return { status: registro.motivoAusencia(codigo) }
+    return {
+      status: "ok" as const,
+      ...(acao.tipo === "sair" ? { saiu: !sala.participantes.some((p) => p.aparelhoId === acao.aparelhoId) } : {}),
+    }
+  })
 
 export const recriarSala = createServerFn({ method: "POST" })
   .validator((entrada: RecriacaoSala): RecriacaoSala => {
@@ -133,7 +138,9 @@ export const recriarSala = createServerFn({ method: "POST" })
   })
   .handler(({ data }) => {
     const sala = obterRegistroSalas().recriarSePerdida(data)
-    return { codigo: sala.codigo, rodadaId: sala.rodada.id }
+    return sala
+      ? { status: "ok" as const, codigo: sala.codigo, rodadaId: sala.rodada.id }
+      : { status: "sala-expirada" as const }
   })
 
 export const salaExiste = createServerFn({ method: "GET" })
@@ -143,14 +150,16 @@ export const salaExiste = createServerFn({ method: "GET" })
 export const consultarConvite = createServerFn({ method: "GET" })
   .validator((codigo: string) => codigoSala(codigo))
   .handler(({ data: codigo }) => {
-    const sala = obterRegistroSalas().obter(codigo)
-    if (!sala) return null
+    const registro = obterRegistroSalas()
+    const sala = registro.obter(codigo)
+    if (!sala) return registro.motivoAusencia(codigo) === "sala-expirada" ? "sala-expirada" as const : null
     const { participantes, rodada } = projetarSala(sala, null, Date.now())
     return {
       nome: sala.nome,
       revelada: rodada.revelada,
-      participantes: participantes.map(({ nome, papel, votou, desconectado, tenhoDuvida, jaVolto }) =>
-        ({ nome, papel, votou, desconectado, tenhoDuvida, jaVolto }),
-      ),
+      participantes: participantes.map(({ aparelhoId, nome, papel, votou, desconectado, tenhoDuvida, jaVolto }) => ({
+        chave: createHash("sha256").update(aparelhoId).digest("hex"),
+        nome, papel, votou, desconectado, tenhoDuvida, jaVolto,
+      })),
     }
   })

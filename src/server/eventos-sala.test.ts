@@ -85,7 +85,7 @@ test("emite sinal de vida e só desconecta o aparelho ao fechar sua última aba"
   expect(registro.obter(codigo)?.participantes[0].conectado).toBe(false)
 })
 
-test("sinaliza Sala perdida tanto no acesso inicial quanto na expiração de um stream ativo", async () => {
+test("distingue Sala perdida de Sala expirada no acesso inicial e no stream ativo", async () => {
   const { codigo, eventos, avancar, pulsar } = preparar()
   const ausente = eventos("ZZZZZZ", "ana").getReader()
   expect(decodificar((await ausente.read()).value)).toContain("event: sala-perdida")
@@ -94,7 +94,7 @@ test("sinaliza Sala perdida tanto no acesso inicial quanto na expiração de um 
   await ativo.read()
   avancar(12 * 60 * 60 * 1_000)
   pulsar()
-  expect(decodificar((await ativo.read()).value)).toContain("event: sala-perdida")
+  expect(decodificar((await ativo.read()).value)).toContain("event: sala-expirada")
   expect((await ativo.read()).done).toBe(true)
 })
 

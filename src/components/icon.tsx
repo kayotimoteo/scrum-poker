@@ -1,14 +1,14 @@
 import {
-  ArrowRight, ArrowsClockwise, ChartBar, CheckCircle, Coffee, Copy, CrownSimple,
+  ArrowRight, ArrowsClockwise, CheckCircle, Coffee, Copy,
   Eye, LinkSimple, Moon, Plus, Question, ShareNetwork, SignOut, SpeakerHigh,
-  SpeakerSlash, Spade, Sun, Timer, UsersThree, WifiSlash,
+  SpeakerSlash, Spade, Sun, UsersThree, WifiSlash,
 } from "@phosphor-icons/react"
 
 export const icons = {
   copy: Copy, eye: Eye, refresh: ArrowsClockwise, moon: Moon, sun: Sun, coffee: Coffee,
-  link: LinkSimple, "arrow-right": ArrowRight, users: UsersThree, crown: CrownSimple,
-  check: CheckCircle, spade: Spade, "sign-out": SignOut, plus: Plus, timer: Timer,
-  chart: ChartBar, question: Question, share: ShareNetwork, speaker: SpeakerHigh,
+  link: LinkSimple, "arrow-right": ArrowRight, users: UsersThree,
+  check: CheckCircle, spade: Spade, "sign-out": SignOut, plus: Plus,
+  question: Question, share: ShareNetwork, speaker: SpeakerHigh,
   "speaker-slash": SpeakerSlash, "wifi-slash": WifiSlash,
 }
 

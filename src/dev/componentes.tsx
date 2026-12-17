@@ -5,7 +5,7 @@ import {
   StatusPill, StatusToggle, TopicField, VoteKey, VoteProgress,
 } from "../components"
 import { icons } from "../components/icon"
-import { cartasDoBaralho } from "../domain/codigo-baralho"
+import { BARALHOS, cartasDoBaralho } from "../domain/codigo-baralho"
 
 const deck = cartasDoBaralho(13)
 const sampleCounts = { 3: 1, 5: 3, 8: 1, 13: 1 }
@@ -34,8 +34,8 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
   const [deckMax, setDeckMax] = useState(13)
   const [vote, setVote] = useState(5)
   const [topicValue, setTopicValue] = useState(topic)
-  const [doubt, setDoubt] = useState(false)
-  const [away, setAway] = useState(true)
+  const [tenhoDuvida, setTenhoDuvida] = useState(false)
+  const [jaVolto, setJaVolto] = useState(true)
   const [muted, setMuted] = useState(false)
   const [showDisconnected, setShowDisconnected] = useState(true)
   const [copyMessage, setCopyMessage] = useState("")
@@ -82,7 +82,7 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
             <RoleOption role="Espectador" />
           </RadioGroup>
           <RadioGroup aria-label="Baralho" value={deckMax} onValueChange={setDeckMax} className="flex gap-1 rounded-md border border-input bg-secondary p-1">
-            {([8, 13, 20, 40, 100] as const).map(max => <SegmentOption key={max} value={max} label={max} caption={`${cartasDoBaralho(max).length} cartas`} />)}
+            {BARALHOS.map(max => <SegmentOption key={max} value={max} label={max} caption={`${cartasDoBaralho(max).length} cartas`} />)}
           </RadioGroup>
         </GallerySection>
         <GallerySection title="VoteKey · StatusToggle · AwayToggle · MuteToggle">
@@ -94,21 +94,21 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
             </div>
           ))}
           <div className="flex flex-wrap gap-2">
-            <StatusToggle pressed={doubt} onPressedChange={setDoubt} />
-            <StatusToggle pressed={!doubt} onPressedChange={pressed => setDoubt(!pressed)} />
-            <StatusToggle kind="away" pressed={away} onPressedChange={setAway} />
-            <StatusToggle kind="away" pressed={!away} onPressedChange={pressed => setAway(!pressed)} />
+            <StatusToggle pressed={tenhoDuvida} onPressedChange={setTenhoDuvida} />
+            <StatusToggle pressed={!tenhoDuvida} onPressedChange={pressed => setTenhoDuvida(!pressed)} />
+            <StatusToggle kind="jaVolto" pressed={jaVolto} onPressedChange={setJaVolto} />
+            <StatusToggle kind="jaVolto" pressed={!jaVolto} onPressedChange={pressed => setJaVolto(!pressed)} />
             <MuteToggle pressed={!muted} onPressedChange={pressed => setMuted(!pressed)} />
           </div>
-          <AwayToggle checked={away} onCheckedChange={setAway} />
-          <AwayToggle checked={!away} onCheckedChange={checked => setAway(!checked)} />
+          <AwayToggle checked={jaVolto} onCheckedChange={setJaVolto} />
+          <AwayToggle checked={!jaVolto} onCheckedChange={checked => setJaVolto(!checked)} />
         </GallerySection>
         <GallerySection title="ParticipantTile · MemberRow">
           <div className="grid grid-cols-2 gap-3">
             <ParticipantTile state="voted" name="Kayo" initials="KT" you />
-            <ParticipantTile state="waiting" name="Ana" initials="AN" />
-            <ParticipantTile state="doubt" name="Bruna" initials="BR" />
-            <ParticipantTile state="away" name="Diego" initials="DI" />
+            <ParticipantTile state="pendente" name="Ana" initials="AN" />
+            <ParticipantTile state="tenhoDuvida" name="Bruna" initials="BR" />
+            <ParticipantTile state="jaVolto" name="Diego" initials="DI" />
             <ParticipantTile state="disconnected" name="Lucas" initials="LU" />
             <ParticipantTile state="revealed" name="Rafa" initials="RA" value={8} />
             <ParticipantTile state="revealed" name="Ana" initials="AN" value={5} flag="consensus" />
@@ -116,10 +116,10 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
           </div>
           <div>
             <MemberRow status="voted" name="Kayo" initials="KT" />
-            <MemberRow status="waiting" name="Ana" initials="AN" />
-            <MemberRow status="doubt" name="Bruna" initials="BR" />
-            <MemberRow status="away" name="Diego" initials="DI" />
-            <MemberRow status="spectator" name="Marina" initials="MA" />
+            <MemberRow status="pendente" name="Ana" initials="AN" />
+            <MemberRow status="tenhoDuvida" name="Bruna" initials="BR" />
+            <MemberRow status="jaVolto" name="Diego" initials="DI" />
+            <MemberRow status="espectador" name="Marina" initials="MA" />
             {showDisconnected && <MemberRow status="disconnected" name="Lucas" initials="LU" onRemove={() => setShowDisconnected(false)} />}
           </div>
         </GallerySection>
@@ -139,7 +139,7 @@ function ThemeGallery({ theme }: { theme: "tech" | "tech-light" }) {
           <TopicField mode="read" label="Item em discussão · definido por Marina" value={topic} meta="linear.app ↗" href="https://linear.app" />
           <div className="flex flex-wrap gap-2.5">
             <StatusPill label="Votação aberta" />
-            <StatusPill tone="waiting" label="Aguardando votos" />
+            <StatusPill tone="pendente" label="Votos pendentes" />
             <StatusPill tone="done" label="Cartas reveladas" />
             <StatusPill tone="reconnecting" />
           </div>

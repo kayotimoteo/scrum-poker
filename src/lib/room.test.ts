@@ -25,12 +25,14 @@ function preparar() {
   let publicar!: (snapshot: SnapshotSala) => void
   let status!: (status: StatusConexaoSala) => void
   let perderSala!: () => void
+  let expirarSala!: () => void
   const snapshot = () => projetarSala(sala, aparelhoId, 0)
   const transporte = {
     conectar: mock<TransporteSala["conectar"]>((_, __, receber, mudarStatus, opcoes) => {
       publicar = receber
       status = mudarStatus
       perderSala = () => opcoes?.onSalaPerdida?.()
+      expirarSala = () => opcoes?.onSalaExpirada?.()
       return mock(() => {})
     }),
     entrar: mock<TransporteSala["entrar"]>(async (entrada) => {
@@ -39,11 +41,14 @@ function preparar() {
     }),
     enviarAcao: mock<TransporteSala["enviarAcao"]>(async ({ acao }) => {
       sala = apply(sala, acao, 0)
-      return { status: "ok" }
+      return {
+        status: "ok",
+        ...(acao.tipo === "sair" ? { saiu: !sala.participantes.some((p) => p.aparelhoId === acao.aparelhoId) } : {}),
+      }
     }),
     recriarSala: mock<TransporteSala["recriarSala"]>(async () => {
       sala = criarSala("rodada-nova")
-      return { codigo, rodadaId: sala.rodada.id }
+      return { status: "ok", codigo, rodadaId: sala.rodada.id }
     }),
   } satisfies TransporteSala
   const room = criarRoom(prefs, transporte)
@@ -55,6 +60,7 @@ function preparar() {
     },
     desconectar: () => status("reconectando"),
     perder: () => perderSala(),
+    expirar: () => expirarSala(),
   }
 }
 
@@ -166,6 +172,8 @@ test("sem nome salvo, aguarda o formulário e guarda as mudanças de perfil na S
 
   await room.getState().enviar({ tipo: "renomear", nome: "João" })
   await room.getState().enviar({ tipo: "trocarPapel", papel: "Votante" })
+  expect(transporte.enviarAcao.mock.calls.map(([{ acao }]) => [acao.tipo, acao.rodadaId]))
+    .toEqual([["renomear", "rodada-original"], ["trocarPapel", "rodada-original"]])
   receber()
   expect(room.getState().snapshot?.participantes[0]).toMatchObject({ nome: "João", papel: "Votante" })
   const recarga = criarPrefs(storage)
@@ -175,4 +183,47 @@ test("sem nome salvo, aguarda o formulário e guarda as mudanças de perfil na S
   fechar()
   expect(room.getState().snapshot).toBeNull()
   expect(transporte.conectar.mock.results[0].value).toHaveBeenCalledTimes(1)
+})
+
+test.each(["SSE", "ação", "entrada", "recriação"] as const)(
+  "expiração por %s encerra a Sala e limpa as preferências",
+  async (origem) => {
+    const { room, prefs, receber, perder, expirar, transporte } = preparar()
+    prefs.getState().atualizar({ ultimaSala: { codigo, nome: "Time", baralho: 13, itemEmDiscussao: "" } })
+    room.getState().abrir(codigo)
+    if (origem === "entrada") transporte.entrar.mockResolvedValueOnce({ status: "sala-expirada" })
+    receber()
+    await processarEventos()
+
+    if (origem === "SSE") expirar()
+    if (origem === "ação") {
+      transporte.enviarAcao.mockResolvedValueOnce({ status: "sala-expirada" })
+      await room.getState().enviar({ tipo: "votar", voto: 5 })
+    }
+    if (origem === "recriação") {
+      transporte.recriarSala.mockResolvedValueOnce({ status: "sala-expirada" })
+      perder()
+      await processarEventos()
+    }
+
+    expect(room.getState()).toMatchObject({ salaExpirada: true, snapshot: null })
+    expect(prefs.getState()).toMatchObject({ ultimaSala: null, fila: [] })
+    expect(transporte.recriarSala).toHaveBeenCalledTimes(origem === "recriação" ? 1 : 0)
+    expect(transporte.conectar).toHaveBeenCalledTimes(1)
+  },
+)
+
+test("Sair descartado pelo servidor mantém a última Sala e sai da fila", async () => {
+  const { room, prefs, receber, transporte } = preparar()
+  room.getState().abrir(codigo)
+  receber()
+  await processarEventos()
+
+  transporte.enviarAcao.mockResolvedValueOnce({ status: "ok", saiu: false })
+  await room.getState().enviar({ tipo: "sair" })
+
+  expect(prefs.getState().ultimaSala?.codigo).toBe(codigo)
+  expect(prefs.getState().fila).toEqual([])
+  await room.getState().enviar({ tipo: "sair" })
+  expect(prefs.getState().ultimaSala).toBeNull()
 })

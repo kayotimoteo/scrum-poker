@@ -37,7 +37,7 @@ export function criarEventosSala(
         }
         const sala = registro.obter(codigo)
         if (!sala) {
-          emitir("sala-perdida", {})
+          emitir(registro.motivoAusencia(codigo), {})
           controller.close()
           return
         }
@@ -69,10 +69,10 @@ export function criarEventosSala(
           controller.close()
         }
 
-        function perderSala() {
+        function encerrarSala() {
           if (fechada) return
           encerrar(true)
-          emitir("sala-perdida", {})
+          emitir(registro.motivoAusencia(codigo), {})
           controller.close()
         }
 
@@ -96,10 +96,10 @@ export function criarEventosSala(
         try {
           const atual = registro.registrarConexao(codigo, aparelhoId, true)
           if (!atual) {
-            perderSala()
+            encerrarSala()
             return
           }
-          cancelarAssinatura = registro.subscribe(codigo, publicar, perderSala)
+          cancelarAssinatura = registro.subscribe(codigo, publicar, encerrarSala)
           if (fechada) return
           publicar(atual)
           cancelarPulso = aCada(INTERVALO_SINAL_DE_VIDA_MS, () => {

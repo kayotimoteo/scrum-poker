@@ -9,6 +9,7 @@ import { consultarConvite } from "../lib/funcoes-sala"
 import { usePrefs } from "../lib/prefs"
 import { useRoom, useSalaConexao } from "../lib/use-sala-conexao"
 import { SalaAtiva } from "../sala/sala-ativa"
+import { estadoParticipante, iniciais } from "../sala/sala-modelo"
 
 export const Route = createFileRoute("/s/$codigo")({
   loader: ({ params }) => {
@@ -21,7 +22,8 @@ export const Route = createFileRoute("/s/$codigo")({
   errorComponent: () => <><AppHeader homeHref="/" actions={<ThemeButton />} /><ErroSala mensagem="Não foi possível consultar a sala. Confira sua conexão e tente novamente." /></>,
 })
 
-type Convite = NonNullable<Awaited<ReturnType<typeof consultarConvite>>>
+type ConsultaConvite = Awaited<ReturnType<typeof consultarConvite>>
+type Convite = Exclude<ConsultaConvite, "sala-expirada" | null>
 
 function Sala() {
   const { codigo } = Route.useParams()
@@ -31,10 +33,11 @@ function Sala() {
     <EntradaSala><ErroSala mensagem="O código da sala deve ter 6 caracteres válidos. Confira o link e tente novamente." /></EntradaSala>
 }
 
-function ConexaoSala({ codigo, convite }: { codigo: string; convite: Convite | null }) {
-  useSalaConexao(codigo)
-  const { entrada, salaPerdida, status, snapshot, entrarComo } = useRoom((estado) => estado)
+function ConexaoSala({ codigo, convite }: { codigo: string; convite: ConsultaConvite }) {
+  useSalaConexao(codigo, convite === "sala-expirada")
+  const { entrada, salaPerdida, salaExpirada, status, snapshot, entrarComo } = useRoom((estado) => estado)
   const aparelhoId = usePrefs((estado) => estado.aparelhoId)
+  if (salaExpirada || convite === "sala-expirada") return <EntradaSala><SalaExpirada /></EntradaSala>
   if (salaPerdida || (entrada === "formulario" && !convite)) {
     return <EntradaSala><ErroSala mensagem="A sala não existe ou expirou. Confira o código ou crie uma nova sala." /></EntradaSala>
   }
@@ -68,12 +71,16 @@ function ErroSala({ mensagem }: { mensagem: string }) {
   </main>
 }
 
+function SalaExpirada() {
+  return <ErroSala mensagem="Esta sala expirou." />
+}
+
 function FormularioConvite({ codigo, inicial, entrarComo }: {
   codigo: string
   inicial: Convite
   entrarComo: (identidade: { nome: string; papel: Papel }) => void
 }) {
-  const [convite, setConvite] = useState<Convite | null>(inicial)
+  const [convite, setConvite] = useState<ConsultaConvite>(inicial)
   const [nome, setNome] = useState("")
   const papelSalvo = usePrefs((estado) => estado.papel)
   const [papel, setPapel] = useState(papelSalvo)
@@ -97,6 +104,7 @@ function FormularioConvite({ codigo, inicial, entrarComo }: {
     entrarComo({ nome, papel })
   }
 
+  if (convite === "sala-expirada") return <SalaExpirada />
   if (!convite) return <ErroSala mensagem="A sala não existe ou expirou." />
   const presentes = convite.participantes.filter((p) => !p.desconectado)
   const votantes = presentes.filter((p) => p.papel === "Votante")
@@ -132,9 +140,8 @@ function FormularioConvite({ codigo, inicial, entrarComo }: {
           <StatusPill label="ao vivo" />
         </div>
         <div>
-          {presentes.map((p, indice) => <MemberRow key={indice} name={p.nome}
-            initials={p.nome.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join("").toUpperCase()}
-            status={p.papel === "Espectador" ? "spectator" : p.jaVolto ? "away" : p.tenhoDuvida ? "doubt" : p.votou ? "voted" : "waiting"} />)}
+          {presentes.map((p) => <MemberRow key={p.chave} name={p.nome}
+            initials={iniciais(p.nome)} status={estadoParticipante(p)} />)}
           {!presentes.length && <p className="entry-help">Ninguém conectado agora.</p>}
         </div>
         <div className="mt-auto flex flex-col gap-3 rounded-xl border bg-card p-4">

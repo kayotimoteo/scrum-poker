@@ -19,6 +19,7 @@ function Inicio() {
   const [codigo, setCodigo] = useState("")
   const [erro, setErro] = useState(false)
   const criar = () => void navigate({ to: "/criar" })
+  const entrarComCodigo = () => setDigitando(true)
 
   useHotkey("N", criar)
   useEffect(() => {
@@ -44,10 +45,7 @@ function Inicio() {
         <ActionButton render={<a href={repositorio} />} nativeButton={false} tone="ghost" size="sm" label="Código aberto" />
       </nav>} actions={<>
         <ThemeButton />
-        <ActionButton className="hidden sm:inline-flex" tone="secondary" size="sm" label="Entrar com código" onClick={() => {
-          setDigitando(true)
-          document.getElementById("codigo-sala")?.focus()
-        }} />
+        <ActionButton className="hidden sm:inline-flex" tone="secondary" size="sm" label="Entrar com código" onClick={entrarComCodigo} />
         <ActionButton size="sm" label="Criar sala" onClick={criar} />
       </>} />
       <main className="entry-landing">
@@ -59,10 +57,7 @@ function Inicio() {
           <p id="como-funciona" tabIndex={-1}>Os votos ficam ocultos até a revelação, então ninguém vai na onda do mais sênior. Crie uma sala, mande o link e o time estima junto.</p>
           <div className="flex flex-wrap gap-3">
             <ActionButton size="lg" label="Criar uma nova sala" icon={<Icon name="plus" />} kbd="N" onClick={criar} />
-            <ActionButton size="lg" tone="secondary" label="Entrar com código" icon={<Icon name="arrow-right" />} onClick={() => {
-              setDigitando(true)
-              document.getElementById("codigo-sala")?.focus()
-            }} />
+            <ActionButton size="lg" tone="secondary" label="Entrar com código" icon={<Icon name="arrow-right" />} onClick={entrarComCodigo} />
           </div>
           {digitando && <form onSubmit={entrar} className="flex max-w-96 flex-wrap items-end gap-2">
             <InputField className="min-w-40 flex-1" id="codigo-sala" label="Código da sala" value={codigo} placeholder="ABC234"

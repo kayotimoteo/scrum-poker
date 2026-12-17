@@ -73,7 +73,7 @@ export function ConsensusScale({ deck, counts, top = null }: {
 
 const pillTones = {
   live: "bg-success shadow-[0_0_0_4px_color-mix(in_srgb,var(--success)_25%,transparent)]",
-  waiting: "bg-muted-foreground",
+  pendente: "bg-muted-foreground",
   done: "bg-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_25%,transparent)]",
   reconnecting: "bg-warning",
 }
