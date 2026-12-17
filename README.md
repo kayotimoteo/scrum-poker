@@ -1,28 +1,83 @@
+![Scrum Poker — Estimate together, one card at a time](.github/assets/banner.png)
+
 # Scrum Poker
 
-Aplicação de estimativas em equipe com TanStack Start, publicada no Cloudflare Workers. Cada Sala vive num Durable Object.
+Scrum Poker is a real-time planning poker app for teams estimating work together. Create a room, share the invite link, and reveal everyone's votes at once.
 
-## Desenvolvimento
+The interface is available in English and Brazilian Portuguese (pt-BR).
 
-Com Bun 1.4.5 e Node.js 22.18 ou mais recente instalados, execute (o Bun instala e testa; o Vite roda no Node, que o plugin do Cloudflare exige):
+## Features
+
+- Start a room and invite teammates by link or room code. No sign-in required.
+- Use a configurable Fibonacci-style deck. Voters can change or clear their private vote until a spectator reveals the cards.
+- Set the item under discussion as text or a link, signal that you have a question or are stepping away, and start a new round when the team is ready.
+- See the vote breakdown and celebrate unanimous votes with an animation and sound.
+- Switch between light and dark themes, mute sounds, and use keyboard shortcuts to vote or run a round.
+
+## Tech stack
+
+- **Application** — TanStack Start, React 19, TypeScript, and Vite
+- **Interface** — Tailwind CSS 4, shadcn/ui, Base UI, and Motion
+- **Client state** — Zustand
+- **Hosting and real-time rooms** — Cloudflare Workers, with one SQLite-backed Durable Object per room and live updates over WebSockets
+
+## Getting started
+
+Install Bun 1.4.5 and Node.js 22.18 or later. Bun installs dependencies and runs the tests. Vite runs on Node.js, as required by the Cloudflare plugin.
+
+1. Open the [Scrum Poker repository on GitHub](https://github.com/kayotimoteo/scrum-poker) and select **Fork**.
+2. Clone your fork and add the original repository as `upstream`. Replace `YOUR_GITHUB_USERNAME` with your GitHub username.
+
+   ```sh
+   git clone https://github.com/YOUR_GITHUB_USERNAME/scrum-poker.git
+   cd scrum-poker
+   git remote add upstream https://github.com/kayotimoteo/scrum-poker.git
+   ```
+
+3. Install dependencies and start the dev server.
+
+   ```sh
+   bun install
+   bun dev
+   ```
+
+Open [http://localhost:5173](http://localhost:5173). The Cloudflare Vite plugin (`@cloudflare/vite-plugin`) runs the Worker and its Durable Objects locally in `workerd`.
+
+| Command | What it does |
+| --- | --- |
+| `bun test` | Run the test suite. |
+| `bun run typecheck` | Check TypeScript types. |
+| `bun run cf-typegen` | Generate Worker types in `.cloudflare/types`. Run this before type checking after changing `cloudflare.config.ts` or if the generated types are missing. |
+| `bun run build` | Build for production into `.cloudflare/output`. |
+| `bun run preview` | Serve the production build locally after building it. |
+
+## Deploy your own copy
+
+The Worker configuration lives in [`cloudflare.config.ts`](cloudflare.config.ts). Set `worker.name` to the name you want to use in your Cloudflare account, authenticate the `cf` CLI, and deploy.
 
 ```sh
-bun install
-bun dev
-bun test
-```
-
-Acesse http://localhost:5173. O `bun dev` já roda o servidor no runtime do Workers (workerd), com os Durable Objects, pelo `@cloudflare/vite-plugin`.
-
-- `bun run typecheck` verifica os tipos. Rode `bun run cf-typegen` antes, se mudar o `cloudflare.config.ts`, para regenerar os tipos em `.cloudflare/types`.
-- `bun run build` gera a versão de produção em `.cloudflare/output`, e `bun run preview` serve essa versão localmente.
-
-## Deploy
-
-A configuração do Worker fica em `cloudflare.config.ts`. Com a CLI `cf` autenticada, execute:
-
-```sh
+bun run cf auth login
 bun run deploy
 ```
 
-O `cf deploy` faz o build e publica. A classe `SalaDurable` é declarada em `exports`, e o próprio deploy cria ou atualiza o Durable Object. Veja a [ADR 0003](docs/adr/0003-salas-em-durable-objects-com-websocket.md).
+The deploy script runs `cf deploy`, which builds and publishes the Worker. The deploy also provisions or updates the Durable Object namespace declared in the Worker configuration. Each room gets its own object instance as needed.
+
+## Project structure
+
+| Directory | Contents |
+| --- | --- |
+| `src/components/` | Shared UI components |
+| `src/domain/` | Room and voting rules |
+| `src/lib/` | Client utilities, preferences, and room connections |
+| `src/room/` | Active room screen and its view model |
+| `src/routes/` | TanStack Start routes |
+| `src/server/` | Server-side room logic and Durable Object integration |
+| [`docs/`](docs/) | Product notes, architecture decision records in `docs/adr/`, and animation briefs |
+
+## Contributing
+
+See the [contributing guide](CONTRIBUTING.md) for the fork workflow, checks, and translation guidelines.
+
+## License
+
+License to be determined.
