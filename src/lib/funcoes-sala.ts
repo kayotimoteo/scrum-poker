@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
-import { createHash } from "node:crypto"
-import { BARALHOS, cartasDoBaralho, normalizarCodigoSala, type Baralho } from "../domain/codigo-baralho"
+import { BARALHOS, cartasDoBaralho, gerarCodigoSala, normalizarCodigoSala, type Baralho } from "../domain/codigo-baralho"
 import type { AcaoSala, DadosSala, Papel } from "../domain/sala"
 import { projetarSala } from "../domain/snapshot"
-import { obterRegistroSalas, type DadosCriador } from "../server/registro-salas"
+import type { DadosCriador } from "../server/sala-viva"
+import { salaDurable } from "../server/salas"
 
 export type CriacaoSala = { nome: string; baralho: Baralho; criador: DadosCriador }
 export type AcaoNaSala = { codigo: string; acao: AcaoSala }
@@ -94,21 +94,24 @@ export const criarSala = createServerFn({ method: "POST" })
       },
     }
   })
-  .handler(({ data: { nome, baralho, criador } }) =>
-    obterRegistroSalas().criarSala({ nome, baralho, itemEmDiscussao: "" }, criador),
-  )
+  .handler(async ({ data: { nome, baralho, criador } }) => {
+    // O Durable Object recusa um código em uso ou reservado; aí sorteia outro.
+    for (;;) {
+      const codigo = gerarCodigoSala(Math.random)
+      if (await salaDurable(codigo).criar({ codigo, nome, baralho, itemEmDiscussao: "" }, criador)) return codigo
+    }
+  })
 
 export const entrar = createServerFn({ method: "POST" })
   .validator((entrada: EntradaNaSala) => {
     const dados = objeto(entrada, "entrada")
     return { codigo: codigoSala(dados.codigo), acao: validarAcao({ ...dados, tipo: "entrar" }) }
   })
-  .handler(({ data: { codigo, acao } }) => {
-    const registro = obterRegistroSalas()
-    const sala = registro.aplicar(codigo, acao)
-    return sala
-      ? { status: "ok" as const, snapshot: projetarSala(sala, acao.aparelhoId, Date.now()) }
-      : { status: registro.motivoAusencia(codigo) }
+  .handler(async ({ data: { codigo, acao } }) => {
+    const resposta = await salaDurable(codigo).aplicar(acao)
+    return resposta.status === "ok"
+      ? { status: "ok" as const, snapshot: projetarSala(resposta.sala, acao.aparelhoId, Date.now()) }
+      : { status: resposta.status }
   })
 
 export const enviarAcao = createServerFn({ method: "POST" })
@@ -116,10 +119,10 @@ export const enviarAcao = createServerFn({ method: "POST" })
     const dados = objeto(entrada, "entrada")
     return { codigo: codigoSala(dados.codigo), acao: validarAcao(dados.acao) }
   })
-  .handler(({ data: { codigo, acao } }) => {
-    const registro = obterRegistroSalas()
-    const sala = registro.aplicar(codigo, acao)
-    if (!sala) return { status: registro.motivoAusencia(codigo) }
+  .handler(async ({ data: { codigo, acao } }) => {
+    const resposta = await salaDurable(codigo).aplicar(acao)
+    if (resposta.status !== "ok") return { status: resposta.status }
+    const { sala } = resposta
     return {
       status: "ok" as const,
       ...(acao.tipo === "sair" ? { saiu: !sala.participantes.some((p) => p.aparelhoId === acao.aparelhoId) } : {}),
@@ -136,8 +139,8 @@ export const recriarSala = createServerFn({ method: "POST" })
       itemEmDiscussao: texto(dados.itemEmDiscussao, "itemEmDiscussao"),
     }
   })
-  .handler(({ data }) => {
-    const sala = obterRegistroSalas().recriarSePerdida(data)
+  .handler(async ({ data }) => {
+    const sala = await salaDurable(data.codigo).recriarSePerdida(data)
     return sala
       ? { status: "ok" as const, codigo: sala.codigo, rodadaId: sala.rodada.id }
       : { status: "sala-expirada" as const }
@@ -145,21 +148,28 @@ export const recriarSala = createServerFn({ method: "POST" })
 
 export const salaExiste = createServerFn({ method: "GET" })
   .validator((codigo: string) => codigoSala(codigo))
-  .handler(({ data: codigo }) => obterRegistroSalas().obter(codigo) !== undefined)
+  .handler(async ({ data: codigo }) => (await salaDurable(codigo).obter()).status === "ok")
 
 export const consultarConvite = createServerFn({ method: "GET" })
   .validator((codigo: string) => codigoSala(codigo))
-  .handler(({ data: codigo }) => {
-    const registro = obterRegistroSalas()
-    const sala = registro.obter(codigo)
-    if (!sala) return registro.motivoAusencia(codigo) === "sala-expirada" ? "sala-expirada" as const : null
+  .handler(async ({ data: codigo }) => {
+    const resposta = await salaDurable(codigo).obter()
+    if (resposta.status !== "ok") return resposta.status === "sala-expirada" ? "sala-expirada" as const : null
+    const { sala } = resposta
     const { participantes, rodada } = projetarSala(sala, null, Date.now())
     return {
       nome: sala.nome,
       revelada: rodada.revelada,
-      participantes: participantes.map(({ aparelhoId, nome, papel, votou, desconectado, tenhoDuvida, jaVolto }) => ({
-        chave: createHash("sha256").update(aparelhoId).digest("hex"),
-        nome, papel, votou, desconectado, tenhoDuvida, jaVolto,
-      })),
+      participantes: await Promise.all(participantes.map(
+        async ({ aparelhoId, nome, papel, votou, desconectado, tenhoDuvida, jaVolto }) => ({
+          chave: await sha256(aparelhoId),
+          nome, papel, votou, desconectado, tenhoDuvida, jaVolto,
+        }),
+      )),
     }
   })
+
+async function sha256(texto: string): Promise<string> {
+  const resumo = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto))
+  return [...new Uint8Array(resumo)].map((b) => b.toString(16).padStart(2, "0")).join("")
+}

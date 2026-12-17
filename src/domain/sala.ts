@@ -73,7 +73,7 @@ export type AcaoSala = Comando & {
 
 const LIMITE_ACOES_RECENTES = 256
 const LIMITE_HISTORICO = 30
-const PRAZO_EXPIRACAO_MS = 12 * 60 * 60 * 1_000
+export const PRAZO_EXPIRACAO_MS = 12 * 60 * 60 * 1_000
 
 /** Cria uma Sala vazia, com tempos em milissegundos. */
 export function recriarSala(dados: DadosSala, agora: number): Sala {

@@ -4,9 +4,14 @@ import { conectar, type StatusConexaoSala } from "./conectar-sala"
 
 class Fonte extends EventTarget {
   fechada = false
+  enviados: string[] = []
+  send(dados: string) { this.enviados.push(dados) }
   close() { this.fechada = true }
-  emitir(tipo: string, dados = {}) {
-    this.dispatchEvent(new MessageEvent(tipo, { data: JSON.stringify(dados) }))
+  emitir(evento: string, dados = {}) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ evento, dados }) }))
+  }
+  pong() {
+    this.dispatchEvent(new MessageEvent("message", { data: "pong" }))
   }
 }
 
@@ -24,7 +29,7 @@ function preparar() {
     (snapshot) => snapshots.push(snapshot),
     (estado) => estados.push(estado), {
       janela, documento,
-      criarFonte(url) {
+      criarSocket(url) {
         enderecos.push(url)
         const fonte = new Fonte()
         fontes.push(fonte)
@@ -53,14 +58,16 @@ function preparar() {
   }
 }
 
-test("reconecta após 35 s sem sinal, mesmo quando chegam snapshots", () => {
+test("reconecta após 35 s sem pong, mesmo quando chegam snapshots", () => {
   const { fontes, avancar, estados, enderecos, snapshots, fechar } = preparar()
   expect(estados).toEqual(["conectando"])
   expect(enderecos).toEqual(["/api/salas/ABC234/eventos?aparelho=ana+e+bia"])
   fontes[0].emitir("snapshot", { codigo: "ABC234" })
   expect(estados).toEqual(["conectando", "conectado"])
+  fontes[0].dispatchEvent(new Event("open"))
   avancar(15_000)
-  fontes[0].emitir("sinal-de-vida")
+  expect(fontes[0].enviados).toEqual(["ping"])
+  fontes[0].pong()
   avancar(34_999)
   fontes[0].emitir("snapshot", { codigo: "ABC234" })
   expect(fontes).toHaveLength(1)
@@ -94,9 +101,9 @@ test("retoma imediatamente ao ficar visível, voltar à rede ou sair do bfcache"
   expect(fontes.every((fonte) => fonte.fechada)).toBe(true)
 })
 
-test("tenta novamente após erro e entrega Sala perdida para o fluxo de recriação", () => {
+test("tenta novamente quando a conexão cai e entrega Sala perdida para o fluxo de recriação", () => {
   const { fontes, estados, avancar, perdas, janela, fechar } = preparar()
-  fontes[0].dispatchEvent(new Event("error"))
+  fontes[0].dispatchEvent(new Event("close"))
   expect(estados.at(-1)).toBe("reconectando")
   expect(fontes[0].fechada).toBe(true)
   avancar(1_000)

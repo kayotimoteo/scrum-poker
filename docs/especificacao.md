@@ -34,16 +34,16 @@ Estas mudanças foram decididas depois que o canvas foi desenhado. **Elas precis
 ## Stack
 
 - **TanStack Start** (React 19), num app só, na raiz do repo. Sem monorepo.
-- **Bun** para instalação, scripts, testes (`bun test`) e runtime.
+- **Bun** para instalação, scripts e testes (`bun test`). Em produção, o runtime é o **Cloudflare Workers**.
 - **shadcn** com **Base UI**, estilo **vega**, tematizado com os tokens do canvas.
 - **Zustand**:
-  - a store `room` recebe o snapshot da Sala por SSE e só lê dele, porque o servidor é a fonte da verdade;
+  - a store `room` recebe o snapshot da Sala por WebSocket e só lê dele, porque o servidor é a fonte da verdade;
   - a store `prefs` é persistida no aparelho.
   - O Voto aparece otimista na hora e é reconciliado com o próximo snapshot.
 - **TanStack Hotkeys 1.0** (`@tanstack/react-hotkeys`).
 - **motion** (motion/react) para animações, com CSS e WAAPI para os detalhes.
-- Realtime: veja a [ADR 0001](./adr/0001-realtime-por-sse-e-server-functions.md). Persistência: veja a [ADR 0002](./adr/0002-salas-em-memoria-com-gravacao-em-sqlite.md).
-- Deploy: um `Dockerfile` na raiz, com uma instância só, numa VPS, e um volume para o SQLite. Sem staging: só a `main`. A branch `staging` é apagada depois do merge da `rewrite`.
+- Realtime e persistência: veja a [ADR 0003](./adr/0003-salas-em-durable-objects-com-websocket.md). Cada Sala vive num Durable Object.
+- Deploy: Cloudflare Workers, com `cf deploy` (configuração em `cloudflare.config.ts`). Sem staging: só a `main`. A branch `staging` é apagada depois do merge da `rewrite`.
 - Idioma: só PT-BR, sem i18n.
 - Sem login: cada aparelho tem um id persistente.
 
@@ -68,9 +68,9 @@ Guardar: nome, último papel, último nome de sala, último Baralho, tema, mudo 
 
 ## Resiliência
 
-- **Restart do servidor:** as Salas são recarregadas do SQLite (ADR 0002).
+- **Restart do servidor:** cada Sala fica gravada no SQLite do seu Durable Object e sobrevive a deploys e à hibernação (ADR 0003).
 - **Desconectado:** o selo aparece depois de 10 s sem conexão. A pessoa mantém o lugar e o Voto, e não conta como Pendente. Ela sai da Sala por "Sair", por "Remover da sala" (feito por outro Participante) ou quando a Sala expira.
-- **Sinal de vida:** o servidor manda um a cada 15 s. Se passar 35 s sem ele, o cliente reconecta.
+- **Sinal de vida:** o cliente manda `ping` a cada 15 s, e o Cloudflare responde `pong` sem acordar a Sala. Se passar 35 s sem resposta, o cliente reconecta.
 - **Reconexão imediata com snapshot completo** quando:
   - a aba volta a ficar visível (`visibilitychange`);
   - a rede volta (`online`);

@@ -1,12 +1,13 @@
 import type { SnapshotSala } from "../domain/snapshot"
-import { LIMITE_SEM_SINAL_DE_VIDA_MS } from "./protocolo-salas"
+import { INTERVALO_SINAL_DE_VIDA_MS, LIMITE_SEM_SINAL_DE_VIDA_MS, type EventosSala } from "./protocolo-salas"
 
 export type StatusConexaoSala = "conectando" | "conectado" | "reconectando"
 
-type FonteEventos = Pick<EventTarget, "addEventListener"> & Pick<EventSource, "close">
+type SocketSala = Pick<EventTarget, "addEventListener"> & Pick<WebSocket, "send" | "close">
+type MensagemSala = { [E in keyof EventosSala]: { evento: E; dados: EventosSala[E] } }[keyof EventosSala]
 
 export interface OpcoesConexaoSala {
-  criarFonte?: (url: string) => FonteEventos
+  criarSocket?: (caminho: string) => SocketSala
   agendar?: (ms: number, executar: () => void) => () => void
   janela?: Pick<Window, "addEventListener" | "removeEventListener">
   documento?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">
@@ -15,13 +16,17 @@ export interface OpcoesConexaoSala {
   onSalaExpirada?: () => void
 }
 
+function abrirWebSocket(caminho: string): WebSocket {
+  return new WebSocket(new URL(caminho, location.origin.replace(/^http/, "ws")))
+}
+
 export function conectar(
   codigo: string,
   aparelhoId: string,
   onSnapshot: (snapshot: SnapshotSala) => void,
   onStatus: (status: StatusConexaoSala) => void,
   {
-    criarFonte = (url) => new EventSource(url),
+    criarSocket = abrirWebSocket,
     agendar = (ms, executar) => {
       const timer = setTimeout(executar, ms)
       return () => clearTimeout(timer)
@@ -33,9 +38,10 @@ export function conectar(
   }: OpcoesConexaoSala = {},
 ): () => void {
   const consulta = new URLSearchParams({ aparelho: aparelhoId })
-  const url = `/api/salas/${encodeURIComponent(codigo)}/eventos?${consulta}`
-  let fonte: FonteEventos | undefined
-  let cancelarTimer: (() => void) | undefined
+  const caminho = `/api/salas/${encodeURIComponent(codigo)}/eventos?${consulta}`
+  let socket: SocketSala | undefined
+  let cancelarPrazo: (() => void) | undefined
+  let cancelarPulso: (() => void) | undefined
   let status: StatusConexaoSala | undefined
   let fechada = false
 
@@ -45,55 +51,87 @@ export function conectar(
     onStatus(novo)
   }
 
-  function soltarFonte() {
-    cancelarTimer?.()
-    cancelarTimer = undefined
-    const anterior = fonte
-    fonte = undefined
-    anterior?.close()
+  function soltarSocket() {
+    cancelarPrazo?.()
+    cancelarPulso?.()
+    cancelarPrazo = undefined
+    cancelarPulso = undefined
+    const anterior = socket
+    socket = undefined
+    try {
+      anterior?.close()
+    } catch {
+      // Já fechado.
+    }
   }
 
   function armarPrazo() {
-    cancelarTimer?.()
-    cancelarTimer = agendar(LIMITE_SEM_SINAL_DE_VIDA_MS, reconectar)
+    cancelarPrazo?.()
+    cancelarPrazo = agendar(LIMITE_SEM_SINAL_DE_VIDA_MS, reconectar)
+  }
+
+  /** O servidor responde "pong" sem acordar a Sala. */
+  function pulsar(atual: SocketSala) {
+    cancelarPulso = agendar(INTERVALO_SINAL_DE_VIDA_MS, () => {
+      if (socket !== atual) return
+      try {
+        atual.send("ping")
+      } catch {
+        // O "close" vai reconectar.
+      }
+      pulsar(atual)
+    })
+  }
+
+  function receber(atual: SocketSala, mensagem: MensagemSala) {
+    switch (mensagem.evento) {
+      case "snapshot":
+        atualizarStatus("conectado")
+        // onStatus pode ter fechado ou trocado a conexão.
+        if (socket === atual) onSnapshot(mensagem.dados)
+        return
+      case "sinal-de-vida":
+        armarPrazo()
+        return
+      case "sala-perdida":
+        fechar()
+        atualizarStatus("reconectando")
+        onSalaPerdida?.()
+        return
+      case "sala-expirada":
+        fechar()
+        onSalaExpirada?.()
+        return
+    }
   }
 
   function abrir() {
-    if (fechada || fonte) return
-    const atual = criarFonte(url)
-    fonte = atual
-    atual.addEventListener("snapshot", (evento) => {
-      if (fonte !== atual || !(evento instanceof MessageEvent)) return
-      const snapshot: SnapshotSala = JSON.parse(evento.data)
-      atualizarStatus("conectado")
-      if (fonte === atual) onSnapshot(snapshot)
+    if (fechada || socket) return
+    const atual = criarSocket(caminho)
+    socket = atual
+    atual.addEventListener("open", () => {
+      if (socket === atual) pulsar(atual)
     })
-    atual.addEventListener("sinal-de-vida", () => {
-      if (fonte === atual) armarPrazo()
+    atual.addEventListener("message", (evento) => {
+      if (socket !== atual || !(evento instanceof MessageEvent) || typeof evento.data !== "string") return
+      if (evento.data === "pong") {
+        armarPrazo()
+        return
+      }
+      receber(atual, JSON.parse(evento.data) as MensagemSala)
     })
-    atual.addEventListener("sala-perdida", () => {
-      if (fonte !== atual) return
-      fechar()
+    atual.addEventListener("close", () => {
+      if (socket !== atual) return
+      soltarSocket()
+      cancelarPrazo = agendar(1_000, abrir)
       atualizarStatus("reconectando")
-      onSalaPerdida?.()
-    })
-    atual.addEventListener("error", () => {
-      if (fonte !== atual) return
-      soltarFonte()
-      cancelarTimer = agendar(1_000, abrir)
-      atualizarStatus("reconectando")
-    })
-    atual.addEventListener("sala-expirada", () => {
-      if (fonte !== atual) return
-      fechar()
-      onSalaExpirada?.()
     })
     armarPrazo()
   }
 
   function reconectar() {
     if (fechada) return
-    soltarFonte()
+    soltarSocket()
     atualizarStatus("reconectando")
     abrir()
   }
@@ -109,7 +147,7 @@ export function conectar(
   function fechar() {
     if (fechada) return
     fechada = true
-    soltarFonte()
+    soltarSocket()
     documento.removeEventListener("visibilitychange", aoMudarVisibilidade)
     janela.removeEventListener("online", reconectar)
     janela.removeEventListener("pageshow", aoMostrarPagina)

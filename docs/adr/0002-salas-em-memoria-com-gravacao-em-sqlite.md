@@ -1,5 +1,7 @@
 # Salas em memória num único processo, gravadas em SQLite
 
+> **Substituída** pela [ADR 0003](./0003-salas-em-durable-objects-com-websocket.md), com a mudança para o Cloudflare Workers.
+
 As Salas vivem em memória num único processo Bun, e cada mudança também é gravada na hora num arquivo SQLite (`bun:sqlite`) num volume do Docker. Ao subir, o servidor recarrega as Salas, e o time continua a Rodada depois de uma queda de energia, de um reboot ou de um deploy. O SQLite aqui não é um banco de domínio: é só a cópia de segurança do estado em memória. Por isso o app **não escala horizontalmente**: duas instâncias teriam Salas diferentes.
 
 ## Considered Options
