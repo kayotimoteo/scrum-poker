@@ -97,12 +97,19 @@ function Home() {
           <div className="flex flex-wrap justify-center gap-x-[18px] gap-y-2 font-mono text-xs">
             <span>{t(m.built_with)}</span><span>{t(m.tech_tanstack)}</span><span>{t(m.tech_bun)}</span><span>{t(m.tech_sqlite)}</span><span>{t(m.tech_ts)}</span>
           </div>
+          {/* Legal notices required by NOTICE (AGPL-3.0 section 7(b)). Forks must keep the attribution. */}
+          <div className="flex flex-wrap justify-center gap-x-[18px] gap-y-2 text-xs">
+            <a className={legalLink} href={repository}>© 2022–2026 {t(m.attribution)}</a>
+            <a className={legalLink} href={`${repository}/blob/main/LICENSE`}>{t(m.license_notice)}</a>
+            <a className={legalLink} href={repository}>{t(m.source_code)}</a>
+          </div>
         </footer>
       </main>
     </div>
   )
 }
 
+const legalLink = "underline-offset-4 hover:text-foreground hover:underline"
 const fact = "block text-[22px] leading-[1.35] font-medium tracking-[-0.03em] text-foreground"
 
 function SampleResults() {

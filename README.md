@@ -85,4 +85,6 @@ Add new message keys to both [English](messages/en.json) and [Brazilian Portugue
 
 ## License
 
-License to be determined.
+Scrum Poker is licensed under the [GNU AGPL-3.0-only](LICENSE). You can use, change, host, and sell it, for personal or commercial purposes. If you distribute it, or let others use a modified version over a network, you must offer them the source code under the same license.
+
+[NOTICE](NOTICE) adds an attribution term under section 7(b): copies and modified versions keep "Scrum Poker by Kayo Timoteo", with a link to this repository, visible in their interface.

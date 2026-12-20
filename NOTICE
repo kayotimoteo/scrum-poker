@@ -1,0 +1,17 @@
+Scrum Poker — Copyright (C) 2022-2026 Kayo Timoteo Rossales da Silva and contributors
+
+This repository is licensed under the GNU Affero General Public License
+version 3 only (SPDX: AGPL-3.0-only), in LICENSE. Third-party components keep
+their own licenses.
+
+ADDITIONAL TERM UNDER AGPL-3.0 SECTION 7(b) (attribution)
+Every copy of this work, and every modified version or work based on it, that has
+an interactive user interface must keep this attribution in its Appropriate
+Legal Notices (section 0), where everyone who uses it, including remotely over a
+network, can find it (such as the home page footer or an About screen):
+
+    Scrum Poker by Kayo Timoteo (https://github.com/kayotimoteo/scrum-poker)
+
+Modified versions may write "Based on" before it. You may show your own name,
+product name and branding next to it, and translate it, but you may not remove
+it, hide it, change its meaning or present the work as made only by you.
