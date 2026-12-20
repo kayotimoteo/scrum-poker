@@ -19,6 +19,10 @@ git push -u origin fix/room-reconnect
 
 Describe what changed, why it changed, and how you verified it. Include screenshots or a short recording for visible UI changes.
 
+## License of contributions
+
+Contributions are accepted under the project's license, [AGPL-3.0-only](LICENSE) with the attribution term in [NOTICE](NOTICE).
+
 ## Verify your changes
 
 Keep both checks passing before opening or updating a pull request.
